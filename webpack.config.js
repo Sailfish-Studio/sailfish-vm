@@ -100,7 +100,9 @@ module.exports = [
                     loader: 'script-loader'
                 },
                 {
-                    test: require.resolve('@sailfish/blocks/dist/vertical.js'),
+                    // @why 拆仓后 blocks 的入口从 dist 产物改为源码 vertical.js，
+                    // 旧 dist 路径在 github 依赖中不存在，会在配置加载期 require.resolve 失败。
+                    test: require.resolve('@sailfish/blocks/vertical.js'),
                     loader: 'expose-loader?Blockly'
                 },
                 {
