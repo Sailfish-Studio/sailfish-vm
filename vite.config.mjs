@@ -1,7 +1,11 @@
 import {defineConfig} from 'vite';
+import {webpackInlineLoaderCompat} from './vite-plugins/webpack-loader-compat.mjs';
 
 // 库构建：CJS/ESM 源码打成 ESM + CJS 双格式，供不同消费方使用。
 export default defineConfig({
+    // @why vm 源码含 webpack inline loader（worker-loader!/tw-load-script-as-plain-text!），
+    // Rolldown 不认该语法，需在解析层翻译成虚拟模块；插件逻辑复用 editor 已验证版本。
+    plugins: [webpackInlineLoaderCompat()],
     build: {
         lib: {
             entry: 'src/index.js',
