@@ -27,7 +27,7 @@
     "version": "json -f package.json -I -e \"this.repository.sha = '$(git log -n1 --pretty=format:%H)'\""
   },
   "dependencies": {
-    "@sailfish/parser": "workspace:*",
+    "@sailfish/parser": "github:Sailfish-Studio/sailfish-parser#master",
     "@turbowarp/json": "^0.1.2",
     "@turbowarp/jszip": "^4.0.0",
     "@turbowarp/nanolog": "^0.2.0",
@@ -47,17 +47,17 @@
     "worker-loader": "^1.1.1"
   },
   "peerDependencies": {
-    "@sailfish/svg": "workspace:*"
+    "@sailfish/svg": "github:Sailfish-Studio/sailfish-svg#master"
   },
   "devDependencies": {
     "@babel/core": "7.13.10",
     "@babel/preset-env": "7.14.8",
-    "@sailfish/audio": "workspace:*",
-    "@sailfish/blocks": "workspace:*",
-    "@sailfish/fonts": "workspace:*",
-    "@sailfish/i18n": "workspace:*",
-    "@sailfish/render": "workspace:*",
-    "@sailfish/storage": "workspace:*",
+    "@sailfish/audio": "github:Sailfish-Studio/sailfish-audio#master",
+    "@sailfish/blocks": "github:Sailfish-Studio/sailfish-blocks#master",
+    "@sailfish/fonts": "github:Sailfish-Studio/sailfish-fonts#master",
+    "@sailfish/i18n": "github:Sailfish-Studio/sailfish-i18n#master",
+    "@sailfish/render": "github:Sailfish-Studio/sailfish-render#master",
+    "@sailfish/storage": "github:Sailfish-Studio/sailfish-storage#master",
     "adm-zip": "0.4.11",
     "babel-eslint": "10.1.0",
     "babel-loader": "8.2.2",
