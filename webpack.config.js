@@ -18,7 +18,12 @@ const base = {
         rules: [{
             test: /\.js$/,
             loader: 'babel-loader',
-            include: path.resolve(__dirname, 'src'),
+            // @why 拆仓后 @sailfish/* 从 node_modules 引入，源码含可选链等语法，
+            // 必须一起交给 babel，否则 webpack4 的 parser 直接报 Module parse failed。
+            include: [
+                path.resolve(__dirname, 'src'),
+                /node_modules[\\/]@sailfish[\\/][^\\/]+[\\/]src/
+            ],
             query: {
                 presets: [['@babel/preset-env']]
             }
@@ -29,6 +34,10 @@ const base = {
             options: {
                 outputPath: 'media/music/'
             }
+        },
+        {
+            test: /\.(wav|png|svg)$/,
+            loader: 'file-loader'
         }]
     },
     plugins: []
