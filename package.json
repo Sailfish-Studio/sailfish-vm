@@ -25,7 +25,7 @@
     "version": "json -f package.json -I -e \"this.repository.sha = '$(git log -n1 --pretty=format:%H)'\""
   },
   "dependencies": {
-    "@sailfish/parser": "workspace:*",
+    "@sailfish/parser": "github:Sailfish-Studio/sailfish-parser#master",
     "@vernier/godirect": "1.5.0",
     "atob": "2.1.2",
     "btoa": "1.2.1",
@@ -40,20 +40,20 @@
     "uuid": "8.3.2",
     "buffer": "^6.0.3",
     "events": "^3.3.0",
-    "@sailfish/nanolog": "workspace:*",
-    "@sailfish/json": "workspace:*",
-    "@sailfish/jszip": "workspace:*"
+    "@sailfish/nanolog": "github:Sailfish-Studio/sailfish-nanolog#main",
+    "@sailfish/json": "github:Sailfish-Studio/sailfish-json#main",
+    "@sailfish/jszip": "github:Sailfish-Studio/sailfish-jszip#main"
   },
   "peerDependencies": {
-    "@sailfish/svg": "workspace:*"
+    "@sailfish/svg": "github:Sailfish-Studio/sailfish-svg#master"
   },
   "devDependencies": {
-    "@sailfish/audio": "workspace:*",
-    "@sailfish/blocks": "workspace:*",
-    "@sailfish/fonts": "workspace:*",
-    "@sailfish/i18n": "workspace:*",
-    "@sailfish/render": "workspace:*",
-    "@sailfish/storage": "workspace:*",
+    "@sailfish/audio": "github:Sailfish-Studio/sailfish-audio#master",
+    "@sailfish/blocks": "github:Sailfish-Studio/sailfish-blocks#master",
+    "@sailfish/fonts": "github:Sailfish-Studio/sailfish-fonts#master",
+    "@sailfish/i18n": "github:Sailfish-Studio/sailfish-i18n#master",
+    "@sailfish/render": "github:Sailfish-Studio/sailfish-render#master",
+    "@sailfish/storage": "github:Sailfish-Studio/sailfish-storage#master",
     "adm-zip": "0.4.11",
     "callsite": "1.0.0",
     "docdash": "1.2.0",
