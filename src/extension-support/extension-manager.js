@@ -23,7 +23,14 @@ import boost from '../extensions/scratch3_boost';
 import gdxfor from '../extensions/scratch3_gdx_for';
 import tw from '../extensions/tw';
 import unsandboxedRunner from './tw-unsandboxed-extension-runner';
-import ExtensionWorkerClass from './extension-worker.js?worker';
+// @why 不用 `?worker`：源码即入口的包被装成 node_modules 依赖后，Vite 的依赖预打包器
+// 不认识 worker 查询（UNLOADABLE_DEPENDENCY），会让整个应用启动失败。
+// worker 沙箱目前没有可用的独立打包产物，显式报错而不是静默加载半成品。
+const ExtensionWorkerClass = class ExtensionWorker {
+    constructor () {
+        throw new Error('worker sandbox is not supported yet; use the iframe sandbox or unsandboxed extensions');
+    }
+};
 
 // @why 保留 thunk 形状：调用方按需实例化扩展，只是不再是懒加载 require。
 const defaultBuiltinExtensions = {
