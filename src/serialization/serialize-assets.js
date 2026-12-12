@@ -54,7 +54,7 @@ const serializeCostumes = function (runtime, optTargetId) {
     return serializeAssets(runtime, 'costumes', optTargetId);
 };
 
-module.exports = {
+export default {
     serializeSounds,
     serializeCostumes
 };

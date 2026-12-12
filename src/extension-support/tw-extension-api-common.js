@@ -1,9 +1,9 @@
-const ArgumentType = require('./argument-type');
-const BlockType = require('./block-type');
-const BlockShape = require('./tw-block-shape');
-const TargetType = require('./target-type');
-const Cast = require('../util/cast');
-const external = require('./tw-external');
+import ArgumentType from './argument-type';
+import BlockType from './block-type';
+import BlockShape from './tw-block-shape';
+import TargetType from './target-type';
+import Cast from '../util/cast';
+import external from './tw-external';
 
 const Scratch = {
     ArgumentType,
@@ -14,4 +14,4 @@ const Scratch = {
     external
 };
 
-module.exports = Scratch;
+export default Scratch;

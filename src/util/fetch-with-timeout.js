@@ -50,7 +50,7 @@ const fetchWithTimeout = (resource, init, timeout) => {
     ]);
 };
 
-module.exports = {
+export default {
     fetchWithTimeout,
     setFetch
 };

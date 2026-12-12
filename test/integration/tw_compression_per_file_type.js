@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const VM = require('../../src/virtual-machine');
 const makeTestStorage = require('../fixtures/make-test-storage');
-const JSZip = require('@turbowarp/jszip');
+const JSZip = require('@sailfish/jszip');
 
 test('saveProjectSb3() per-file compression', async () => {
     const vm = new VM();

@@ -1,33 +1,53 @@
-let _TextEncoder;
-if (typeof TextEncoder === 'undefined') {
-    _TextEncoder = require('text-encoding').TextEncoder;
-} else {
-    _TextEncoder = TextEncoder;
-}
-const EventEmitter = require('events');
-const JSZip = require('@turbowarp/jszip');
+import {TextEncoder as TextEncoderPolyfill} from 'text-encoding';
+import {Buffer as NodeBuffer} from 'buffer';
+import 'canvas-toBlob';
+import validate from '@sailfish/parser';
+import {SB1File, ValidationError} from 'scratch-sb1-converter';
+import JSGenerator from './compiler/jsgen.js';
+import {IRGenerator, ScriptTreeGenerator} from './compiler/irgen.js';
+import {
+    IntermediateStackBlock,
+    IntermediateInput,
+    IntermediateStack,
+    IntermediateScript,
+    IntermediateRepresentation
+} from './compiler/intermediate.js';
+import {StackOpcode, InputOpcode, InputType} from './compiler/enums.js';
+import Thread from './engine/thread.js';
+import execute from './engine/execute.js';
+import defaultExtensionURLs from './extension-support/tw-default-extension-urls';
+import sb2 from './serialization/sb2';
+import oldCompilerCompatibilityModule from './compiler/old-compiler-compatibility.js';
+import sb3 from './serialization/sb3';
 
-const Buffer = require('buffer').Buffer;
-const centralDispatch = require('./dispatch/central-dispatch');
-const ExtensionManager = require('./extension-support/extension-manager');
-const log = require('./util/log');
-const MathUtil = require('./util/math-util');
-const Runtime = require('./engine/runtime');
-const RenderedTarget = require('./sprites/rendered-target');
-const Sprite = require('./sprites/sprite');
-const StringUtil = require('./util/string-util');
-const formatMessage = require('format-message');
+const _TextEncoder = typeof TextEncoder === 'undefined' ? TextEncoderPolyfill : TextEncoder;
+import EventEmitter from 'events';
+import JSZip from '@sailfish/jszip';
 
-const Variable = require('./engine/variable');
-const newBlockIds = require('./util/new-block-ids');
+const {Buffer} = {Buffer: NodeBuffer};
+import centralDispatch from './dispatch/central-dispatch';
+import ExtensionManager from './extension-support/extension-manager';
+import log from './util/log';
+import MathUtil from './util/math-util';
+import Runtime from './engine/runtime';
+import RenderedTarget from './sprites/rendered-target';
+import Sprite from './sprites/sprite';
+import StringUtil from './util/string-util';
+import formatMessage from 'format-message';
 
-const {loadCostume} = require('./import/load-costume.js');
-const {loadSound} = require('./import/load-sound.js');
-const {serializeSounds, serializeCostumes} = require('./serialization/serialize-assets');
-require('canvas-toBlob');
-const {exportCostume} = require('./serialization/tw-costume-import-export');
-const Base64Util = require('./util/base64-util');
-const Sampler = require('./engine/tw-sampler.js');
+import Variable from './engine/variable';
+import newBlockIds from './util/new-block-ids';
+
+import __imported_16 from './import/load-costume.js';
+const {loadCostume} = __imported_16;
+import __imported_17 from './import/load-sound.js';
+const {loadSound} = __imported_17;
+import __imported_18 from './serialization/serialize-assets';
+const {serializeSounds, serializeCostumes} = __imported_18;
+import __imported_19 from './serialization/tw-costume-import-export';
+const {exportCostume} = __imported_19;
+import Base64Util from './util/base64-util';
+import Sampler from './engine/tw-sampler.js';
 
 const RESERVED_NAMES = ['_mouse_', '_stage_', '_edge_', '_myself_', '_random_'];
 
@@ -228,34 +248,34 @@ class VirtualMachine extends EventEmitter {
             these_broke_before_and_will_break_again: () => {
                 console.warn('You are using unsupported APIs. WHEN your code breaks, do not expect help.');
                 return {
-                    JSGenerator: require('./compiler/jsgen.js'),
-                    IRGenerator: require('./compiler/irgen.js').IRGenerator,
-                    ScriptTreeGenerator: require('./compiler/irgen.js').ScriptTreeGenerator,
-                    IntermediateStackBlock: require('./compiler/intermediate.js').IntermediateStackBlock,
-                    IntermediateInput: require('./compiler/intermediate.js').IntermediateInput,
-                    IntermediateStack: require('./compiler/intermediate.js').IntermediateStack,
-                    IntermediateScript: require('./compiler/intermediate.js').IntermediateScript,
-                    IntermediateRepresentation: require('./compiler/intermediate.js').IntermediateRepresentation,
-                    StackOpcode: require('./compiler/enums.js').StackOpcode,
-                    InputOpcode: require('./compiler/enums.js').InputOpcode,
-                    InputType: require('./compiler/enums.js').InputType,
-                    Thread: require('./engine/thread.js'),
-                    execute: require('./engine/execute.js')
+                    JSGenerator,
+                    IRGenerator,
+                    ScriptTreeGenerator,
+                    IntermediateStackBlock,
+                    IntermediateInput,
+                    IntermediateStack,
+                    IntermediateScript,
+                    IntermediateRepresentation,
+                    StackOpcode,
+                    InputOpcode,
+                    InputType,
+                    Thread,
+                    execute
                 };
             },
 
             i_will_not_ask_for_help_when_these_break: () => {
                 this.emit('LEGACY_EXTENSION_API', 'i_will_not_ask_for_help_when_these_break');
 
-                const oldCompilerCompatibility = require('./compiler/old-compiler-compatibility.js');
+                const oldCompilerCompatibility = oldCompilerCompatibilityModule;
                 oldCompilerCompatibility.enabled = true;
 
                 return {
                     IRGenerator: oldCompilerCompatibility.IRGeneratorStub,
                     ScriptTreeGenerator: oldCompilerCompatibility.ScriptTreeGeneratorStub,
                     JSGenerator: oldCompilerCompatibility.JSGeneratorStub,
-                    Thread: require('./engine/thread.js'),
-                    execute: require('./engine/execute.js')
+                    Thread,
+                    execute
                 };
             }
         };
@@ -470,7 +490,6 @@ class VirtualMachine extends EventEmitter {
         }
 
         const validationPromise = new Promise((resolve, reject) => {
-            const validate = require('@sailfish/parser');
             // The second argument of false below indicates to the validator that the
             // input should be parsed/validated as an entire project (and not a single sprite)
             validate(input, false, (error, res) => {
@@ -481,7 +500,6 @@ class VirtualMachine extends EventEmitter {
             });
         })
             .catch(error => {
-                const {SB1File, ValidationError} = require('scratch-sb1-converter');
 
                 try {
                     const sb1 = new SB1File(input);
@@ -703,7 +721,6 @@ class VirtualMachine extends EventEmitter {
      * @return {string} Serialized state of the runtime.
      */
     toJSON (optTargetId, serializationOptions) {
-        const sb3 = require('./serialization/sb3');
         return StringUtil.stringify(sb3.serialize(this.runtime, optTargetId, serializationOptions));
     }
 
@@ -736,12 +753,10 @@ class VirtualMachine extends EventEmitter {
         const deserializePromise = function () {
             const projectVersion = projectJSON.projectVersion;
             if (projectVersion === 2) {
-                const sb2 = require('./serialization/sb2');
-                return sb2.deserialize(projectJSON, runtime, false, zip);
+                        return sb2.deserialize(projectJSON, runtime, false, zip);
             }
             if (projectVersion === 3) {
-                const sb3 = require('./serialization/sb3');
-                return sb3.deserialize(projectJSON, runtime, zip);
+                        return sb3.deserialize(projectJSON, runtime, zip);
             }
             // TODO: reject with an Error (possible breaking API change!)
             // eslint-disable-next-line prefer-promise-reject-errors
@@ -771,7 +786,6 @@ class VirtualMachine extends EventEmitter {
      * @param {Map<string, string>} extensionURLs A map of extension ID to URL
      */
     async _loadExtensions (extensionIDs, extensionURLs = new Map()) {
-        const defaultExtensionURLs = require('./extension-support/tw-default-extension-urls');
         const builtinExtensionIDs = [];
         const customExtensionIDs = [];
         const customExtensionURLs = [];
@@ -887,7 +901,6 @@ class VirtualMachine extends EventEmitter {
         }
 
         const validationPromise = new Promise((resolve, reject) => {
-            const validate = require('@sailfish/parser');
             // The second argument of true below indicates to the parser/validator
             // that the given input should be treated as a single sprite and not
             // an entire project
@@ -931,7 +944,6 @@ class VirtualMachine extends EventEmitter {
     _addSprite2 (sprite, zip) {
         // Validate & parse
 
-        const sb2 = require('./serialization/sb2');
         return sb2.deserialize(sprite, this.runtime, true, zip)
             .then(({targets, extensions, layerOrder}) =>
                 this.installTargets(targets, extensions, false, layerOrder));
@@ -945,7 +957,6 @@ class VirtualMachine extends EventEmitter {
      */
     _addSprite3 (sprite, zip) {
         // Validate & parse
-        const sb3 = require('./serialization/sb3');
         return sb3
             .deserialize(sprite, this.runtime, zip, true)
             .then(({targets, extensions, layerOrder}) => this.installTargets(targets, extensions, false, layerOrder));
@@ -1601,7 +1612,6 @@ class VirtualMachine extends EventEmitter {
      * @returns {object}
      */
     exportStandaloneBlocks (blockObjects) {
-        const sb3 = require('./serialization/sb3');
         const serialized = sb3.serializeStandaloneBlocks(blockObjects, this.runtime);
         return serialized;
     }
@@ -1616,7 +1626,6 @@ class VirtualMachine extends EventEmitter {
      * @return {!Promise} Promise that resolves when the extensions and blocks have been added.
      */
     shareBlocksToTarget (blocks, targetId, optFromTargetId) {
-        const sb3 = require('./serialization/sb3');
 
         const {blocks: copiedBlocks, extensionURLs} = sb3.deserializeStandaloneBlocks(blocks);
         newBlockIds(copiedBlocks);
@@ -1960,4 +1969,4 @@ class VirtualMachine extends EventEmitter {
     }
 }
 
-module.exports = VirtualMachine;
+export default VirtualMachine;

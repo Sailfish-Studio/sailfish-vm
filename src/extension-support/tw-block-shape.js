@@ -1,5 +1,5 @@
 // Use the constants instead of manually redefining them again
-const ScratchBlocksConstants = require('../engine/scratch-blocks-constants');
+import ScratchBlocksConstants from '../engine/scratch-blocks-constants';
 
 /**
  * Types of block shapes
@@ -22,4 +22,4 @@ const BlockShape = {
     SQUARE: ScratchBlocksConstants.OUTPUT_SHAPE_SQUARE
 };
 
-module.exports = BlockShape;
+export default BlockShape;

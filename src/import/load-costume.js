@@ -1,8 +1,10 @@
-const StringUtil = require('../util/string-util');
-const log = require('../util/log');
-const AsyncLimiter = require('../util/async-limiter');
-const {loadSvgString, serializeSvgToString} = require('@sailfish/svg');
-const {parseVectorMetadata} = require('../serialization/tw-costume-import-export');
+import StringUtil from '../util/string-util';
+import log from '../util/log';
+import AsyncLimiter from '../util/async-limiter';
+import __imported_4 from '@sailfish/svg';
+const {loadSvgString, serializeSvgToString} = __imported_4;
+import __imported_5 from '../serialization/tw-costume-import-export';
+const {parseVectorMetadata} = __imported_5;
 
 const loadVector_ = function (costume, runtime, rotationCenter, optVersion) {
     return new Promise(resolve => {
@@ -495,7 +497,7 @@ const loadCostume = function (md5ext, costume, runtime, optVersion) {
         });
 };
 
-module.exports = {
+export default {
     loadCostume,
     loadCostumeFromAsset
 };

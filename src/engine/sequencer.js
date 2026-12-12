@@ -1,8 +1,8 @@
-const Timer = require('../util/timer');
-const Thread = require('./thread');
-const execute = require('./execute.js');
-const compilerExecute = require('../compiler/jsexecute');
-const Sampler = require('./tw-sampler');
+import Timer from '../util/timer';
+import Thread from './thread';
+import execute from './execute.js';
+import compilerExecute from '../compiler/jsexecute';
+import Sampler from './tw-sampler';
 
 /**
  * Profiler frame name for stepping a single thread.
@@ -377,4 +377,4 @@ class Sequencer {
     }
 }
 
-module.exports = Sequencer;
+export default Sequencer;

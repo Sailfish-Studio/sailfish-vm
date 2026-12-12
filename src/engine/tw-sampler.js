@@ -136,4 +136,4 @@ class Sampler {
     }
 }
 
-module.exports = Sampler;
+export default Sampler;

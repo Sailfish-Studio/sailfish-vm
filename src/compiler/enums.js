@@ -295,7 +295,9 @@ const InputOpcode = {
     TW_KEY_LAST_PRESSED: 'tw.lastKeyPressed'
 };
 
-module.exports = {
+export {StackOpcode, InputOpcode, InputType};
+
+export default {
     StackOpcode,
     InputOpcode,
     InputType

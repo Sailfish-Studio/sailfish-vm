@@ -5,7 +5,7 @@ const {BlockType, ArgumentType} = require('../../src/extension-support/tw-extens
 const {IRGenerator} = require('../../src/compiler/irgen');
 const {IROptimizer} = require('../../src/compiler/iroptimizer');
 const {IntermediateInput, stringifyType} = require('../../src/compiler/intermediate');
-const nanolog = require('@turbowarp/nanolog');
+const nanolog = require('@sailfish/nanolog');
 
 const VALUES = [
     NaN,

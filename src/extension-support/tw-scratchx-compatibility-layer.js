@@ -1,12 +1,12 @@
 // ScratchX API Documentation: https://github.com/LLK/scratchx/wiki/
 
-const ArgumentType = require('./argument-type');
-const BlockType = require('./block-type');
+import ArgumentType from './argument-type';
+import BlockType from './block-type';
 
-const {
+import {
     argumentIndexToId,
     generateExtensionId
-} = require('./tw-scratchx-utilities');
+} from './tw-scratchx-utilities.js';
 
 /**
  * @typedef ScratchXDescriptor
@@ -224,4 +224,4 @@ const createScratchX = Scratch => {
     };
 };
 
-module.exports = createScratchX;
+export default createScratchX;

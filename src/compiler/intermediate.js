@@ -1,8 +1,9 @@
 // @ts-check
 
-const Cast = require('../util/cast');
-const {InputOpcode, InputType} = require('./enums.js');
-const log = require('../util/log');
+import Cast from '../util/cast';
+import __imported_3 from './enums.js';
+const {InputOpcode, InputType} = __imported_3;
+import log from '../util/log';
 
 /**
  * @fileoverview Common intermediates shared amongst parts of the compiler.
@@ -391,7 +392,16 @@ class IntermediateRepresentation {
     }
 }
 
-module.exports = {
+export {
+    IntermediateStackBlock,
+    IntermediateInput,
+    IntermediateStack,
+    IntermediateScript,
+    IntermediateRepresentation,
+    stringifyType
+};
+
+export default {
     IntermediateStackBlock,
     IntermediateInput,
     IntermediateStack,

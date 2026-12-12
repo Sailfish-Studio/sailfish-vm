@@ -33,4 +33,4 @@ class AsyncLimiter {
     }
 }
 
-module.exports = AsyncLimiter;
+export default AsyncLimiter;

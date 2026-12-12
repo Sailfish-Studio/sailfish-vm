@@ -1,5 +1,5 @@
-const fs = require('fs');
-const VirtualMachine = require('../index');
+import fs from 'fs';
+import VirtualMachine from '../index';
 
 /* eslint-env node */
 /* eslint-disable no-console */

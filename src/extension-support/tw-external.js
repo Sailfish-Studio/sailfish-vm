@@ -84,4 +84,4 @@ external.evalAndReturn = async (url, returnExpression) => {
     return fn();
 };
 
-module.exports = external;
+export default external;

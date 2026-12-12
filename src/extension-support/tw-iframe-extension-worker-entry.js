@@ -1,6 +1,6 @@
-const context = require('./tw-extension-worker-context');
+import context from './tw-extension-worker-context';
 
-const jQuery = require('./tw-jquery-shim');
+import jQuery from './tw-jquery-shim';
 global.$ = jQuery;
 global.jQuery = jQuery;
 
@@ -21,7 +21,7 @@ context.centralDispatchService = {
     }
 };
 
-require('./extension-worker');
+import './extension-worker.js';
 
 window.parent.postMessage({
     vmIframeId: id,

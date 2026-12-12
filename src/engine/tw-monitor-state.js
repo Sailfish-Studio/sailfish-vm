@@ -2,7 +2,7 @@
  * @typedef {import('./monitor-record')} MonitorRecord
  */
 
-const MonitorRecord = require('./monitor-record');
+import MonitorRecord from './monitor-record';
 
 class MonitorState {
     constructor () {
@@ -115,4 +115,4 @@ class MonitorState {
     }
 }
 
-module.exports = MonitorState;
+export default MonitorState;

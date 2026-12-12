@@ -1,4 +1,4 @@
-const formatMessage = require('format-message');
+import formatMessage from 'format-message';
 
 /**
  * @param {VM|null} vm
@@ -58,4 +58,4 @@ const createTranslate = vm => {
     return translate;
 };
 
-module.exports = createTranslate;
+export default createTranslate;

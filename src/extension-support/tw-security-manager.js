@@ -165,4 +165,4 @@ class SecurityManager {
     }
 }
 
-module.exports = SecurityManager;
+export default SecurityManager;

@@ -1,7 +1,8 @@
-const SharedDispatch = require('./shared-dispatch');
+import SharedDispatch from './shared-dispatch';
 
-const log = require('../util/log');
-const {centralDispatchService} = require('../extension-support/tw-extension-worker-context');
+import log from '../util/log';
+import __imported_3 from '../extension-support/tw-extension-worker-context';
+const {centralDispatchService} = __imported_3;
 
 /**
  * This class provides a Worker with the means to participate in the message dispatch system managed by CentralDispatch.
@@ -110,4 +111,4 @@ class WorkerDispatch extends SharedDispatch {
     }
 }
 
-module.exports = new WorkerDispatch();
+export default new WorkerDispatch();

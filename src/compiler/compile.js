@@ -1,8 +1,10 @@
 // @ts-check
 
-const {IRGenerator} = require('./irgen');
-const {IROptimizer} = require('./iroptimizer');
-const JSGenerator = require('./jsgen');
+import __imported_2 from './irgen';
+const {IRGenerator} = __imported_2;
+import __imported_3 from './iroptimizer';
+const {IROptimizer} = __imported_3;
+import JSGenerator from './jsgen';
 
 const compile = (/** @type {import("../engine/thread")} */ thread) => {
     const irGenerator = new IRGenerator(thread);
@@ -41,4 +43,4 @@ const compile = (/** @type {import("../engine/thread")} */ thread) => {
     };
 };
 
-module.exports = compile;
+export default compile;

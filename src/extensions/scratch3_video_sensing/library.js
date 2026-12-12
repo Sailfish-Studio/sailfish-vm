@@ -7,7 +7,8 @@
  * Video motion sensing primitives.
  */
 
-const {motionVector, scratchAtan2} = require('./math');
+import __imported_1 from './math';
+const {motionVector, scratchAtan2} = __imported_1;
 
 /**
  * The width of the intended resolution to analyze for motion.
@@ -381,4 +382,4 @@ class VideoMotion {
     }
 }
 
-module.exports = VideoMotion;
+export default VideoMotion;

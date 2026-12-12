@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const _makeTestStorage = require('../fixtures/make-test-storage');
 const Runtime = require('../../src/engine/runtime');
 const VirtualMachine = require('../../src/virtual-machine');
-const JSZip = require('@turbowarp/jszip');
+const JSZip = require('@sailfish/jszip');
 
 const emptyProjectFixture = path.join(__dirname, '..', 'fixtures', 'tw-empty-project.sb3');
 

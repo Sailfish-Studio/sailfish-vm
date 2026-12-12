@@ -1,4 +1,4 @@
-const StringUtil = require('./string-util');
+import StringUtil from './string-util';
 
 class AssetUtil {
     /**
@@ -39,4 +39,4 @@ class AssetUtil {
     }
 }
 
-module.exports = AssetUtil;
+export default AssetUtil;

@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert');
-const JSZip = require('@turbowarp/jszip');
+const JSZip = require('@sailfish/jszip');
 const makeTestStorage = require('../fixtures/make-test-storage');
 const AssetUtil = require('../../src/util/tw-asset-util');
 const Runtime = require('../../src/engine/runtime');

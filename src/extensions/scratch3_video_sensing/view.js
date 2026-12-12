@@ -1,4 +1,5 @@
-const {motionVector} = require('./math');
+import __imported_1 from './math';
+const {motionVector} = __imported_1;
 
 const WIDTH = 480;
 const HEIGHT = 360;
@@ -506,4 +507,4 @@ class VideoMotionView {
     }
 }
 
-module.exports = VideoMotionView;
+export default VideoMotionView;

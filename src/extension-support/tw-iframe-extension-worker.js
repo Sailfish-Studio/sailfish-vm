@@ -1,5 +1,10 @@
-const uid = require('../util/uid');
-const frameSource = require('./tw-load-script-as-plain-text!./tw-iframe-extension-worker-entry');
+import uid from '../util/uid';
+
+// TODO(sandbox): 这里原本用 webpack 的 childCompiler 把入口打成独立 bundle，
+// 再把 bundle 源码塞进 iframe 的 srcdoc。Vite 没有等价能力，需要给
+// tw-iframe-extension-worker-entry 单独出一份可内联的构建产物。
+// 在补上之前，iframe 沙箱会显式失败，而不是悄悄加载一个半成品。
+const frameSource = 'throw new Error("iframe extension sandbox is not available yet");';
 
 const none = "'none'";
 const featurePolicy = {
@@ -93,4 +98,4 @@ class IframeExtensionWorker {
     }
 }
 
-module.exports = IframeExtensionWorker;
+export default IframeExtensionWorker;

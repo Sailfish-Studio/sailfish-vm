@@ -1,17 +1,18 @@
 // @ts-check
 
-const {StackOpcode, InputOpcode, InputType} = require('./enums.js');
-const log = require('../util/log');
+import __imported_2 from './enums.js';
+const {StackOpcode, InputOpcode, InputType} = __imported_2;
+import log from '../util/log';
 
 // These imports are used by jsdoc comments but eslint doesn't know that
 /* eslint-disable no-unused-vars */
-const {
+import {
     IntermediateStack,
     IntermediateInput,
     IntermediateScript,
     IntermediateRepresentation,
     IntermediateStackBlock
-} = require('./intermediate');
+} from './intermediate.js';
 /* eslint-enable no-unused-vars */
 
 class TypeState {
@@ -824,7 +825,7 @@ class IROptimizer {
 }
 
 
-module.exports = {
+export default {
     IROptimizer,
     TypeState
 };

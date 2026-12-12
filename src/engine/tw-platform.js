@@ -1,7 +1,7 @@
-// Forks should change this.
-// This can be accessed externally on `vm.runtime.platform`
+// 可被外部通过 `vm.runtime.platform` 读取。
+import {WEBSITE} from '../service-endpoints.js';
 
-module.exports = {
+export default {
     name: 'Sailfish Studio',
-    url: 'https://turbowarp.org/'
+    url: WEBSITE
 };

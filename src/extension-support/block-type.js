@@ -57,4 +57,4 @@ const BlockType = {
     XML: 'xml'
 };
 
-module.exports = BlockType;
+export default BlockType;

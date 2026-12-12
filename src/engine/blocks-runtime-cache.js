@@ -65,14 +65,18 @@ class RuntimeScriptCache {
  * @param {Blocks} container - Container of blocks
  * @param {string} opcode - Opcode to filter top blocks by
  */
-exports.getScripts = function () {
-    throw new Error('blocks.js has not initialized BlocksRuntimeCache');
+const BlocksRuntimeCache = {
+    getScripts () {
+        throw new Error('blocks.js has not initialized BlocksRuntimeCache');
+    },
+
+    /**
+     * Exposed RuntimeScriptCache class used by integration in blocks.js.
+     * @private
+     */
+    _RuntimeScriptCache: RuntimeScriptCache
 };
 
-/**
- * Exposed RuntimeScriptCache class used by integration in blocks.js.
- * @private
- */
-exports._RuntimeScriptCache = RuntimeScriptCache;
-
-require('./blocks');
+// @why 不再 require('./blocks')：ESM 下循环 import 会在初始化阶段触发 TDZ。
+// 由 blocks.js 主动 import 本模块并覆盖 getScripts，效果与 CJS 的部分导出一致。
+export default BlocksRuntimeCache;

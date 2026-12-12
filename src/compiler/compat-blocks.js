@@ -43,7 +43,7 @@ const inputs = [
     'sound_volume'
 ];
 
-module.exports = {
+export default {
     stacked,
     inputs
 };

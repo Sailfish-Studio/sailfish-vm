@@ -1,12 +1,12 @@
-const EventEmitter = require('events');
+import EventEmitter from 'events';
 
-const Blocks = require('./blocks');
-const Variable = require('../engine/variable');
-const Comment = require('../engine/comment');
-const uid = require('../util/uid');
-const log = require('../util/log');
-const StringUtil = require('../util/string-util');
-const VariableUtil = require('../util/variable-util');
+import Blocks from './blocks';
+import Variable from '../engine/variable';
+import Comment from '../engine/comment';
+import uid from '../util/uid';
+import log from '../util/log';
+import StringUtil from '../util/string-util';
+import VariableUtil from '../util/variable-util';
 
 /**
  * @fileoverview
@@ -804,4 +804,4 @@ class Target extends EventEmitter {
 
 }
 
-module.exports = Target;
+export default Target;

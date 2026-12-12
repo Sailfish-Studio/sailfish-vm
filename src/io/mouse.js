@@ -1,4 +1,4 @@
-const MathUtil = require('../util/math-util');
+import MathUtil from '../util/math-util';
 
 const roundToThreeDecimals = number => Math.round(number * 1000) / 1000;
 
@@ -177,4 +177,4 @@ class Mouse {
     }
 }
 
-module.exports = Mouse;
+export default Mouse;
