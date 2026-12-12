@@ -1,32 +1,45 @@
-const dispatch = require('../dispatch/central-dispatch');
-const log = require('../util/log');
-const maybeFormatMessage = require('../util/maybe-format-message');
+import dispatch from '../dispatch/central-dispatch';
+import log from '../util/log';
+import maybeFormatMessage from '../util/maybe-format-message';
 
-const BlockType = require('./block-type');
-const SecurityManager = require('./tw-security-manager');
+import BlockType from './block-type';
+import SecurityManager from './tw-security-manager';
 
 // These extensions are currently built into the VM repository but should not be loaded at startup.
 // TODO: move these out into a separate repository?
 // TODO: change extension spec so that library info, including extension ID, can be collected through static methods
 
+import coreExample from '../blocks/scratch3_core_example';
+import pen from '../extensions/scratch3_pen';
+import wedo2 from '../extensions/scratch3_wedo2';
+import music from '../extensions/scratch3_music';
+import microbit from '../extensions/scratch3_microbit';
+import text2speech from '../extensions/scratch3_text2speech';
+import translate from '../extensions/scratch3_translate';
+import videoSensing from '../extensions/scratch3_video_sensing';
+import ev3 from '../extensions/scratch3_ev3';
+import makeymakey from '../extensions/scratch3_makeymakey';
+import boost from '../extensions/scratch3_boost';
+import gdxfor from '../extensions/scratch3_gdx_for';
+import tw from '../extensions/tw';
+import unsandboxedRunner from './tw-unsandboxed-extension-runner';
+import ExtensionWorkerClass from './extension-worker.js?worker';
+
+// @why 保留 thunk 形状：调用方按需实例化扩展，只是不再是懒加载 require。
 const defaultBuiltinExtensions = {
-    // This is an example that isn't loaded with the other core blocks,
-    // but serves as a reference for loading core blocks as extensions.
-    coreExample: () => require('../blocks/scratch3_core_example'),
-    // These are the non-core built-in extensions.
-    pen: () => require('../extensions/scratch3_pen'),
-    wedo2: () => require('../extensions/scratch3_wedo2'),
-    music: () => require('../extensions/scratch3_music'),
-    microbit: () => require('../extensions/scratch3_microbit'),
-    text2speech: () => require('../extensions/scratch3_text2speech'),
-    translate: () => require('../extensions/scratch3_translate'),
-    videoSensing: () => require('../extensions/scratch3_video_sensing'),
-    ev3: () => require('../extensions/scratch3_ev3'),
-    makeymakey: () => require('../extensions/scratch3_makeymakey'),
-    boost: () => require('../extensions/scratch3_boost'),
-    gdxfor: () => require('../extensions/scratch3_gdx_for'),
-    // tw: core extension
-    tw: () => require('../extensions/tw')
+    coreExample: () => coreExample,
+    pen: () => pen,
+    wedo2: () => wedo2,
+    music: () => music,
+    microbit: () => microbit,
+    text2speech: () => text2speech,
+    translate: () => translate,
+    videoSensing: () => videoSensing,
+    ev3: () => ev3,
+    makeymakey: () => makeymakey,
+    boost: () => boost,
+    gdxfor: () => gdxfor,
+    tw: () => tw
 };
 
 /**
@@ -222,7 +235,7 @@ class ExtensionManager {
         const rewritten = await this.securityManager.rewriteExtensionURL(extensionURL);
 
         if (sandboxMode === 'unsandboxed') {
-            const {load} = require('./tw-unsandboxed-extension-runner');
+            const {load} = unsandboxedRunner;
             const extensionObjects = await load(rewritten, this.vm)
                 .catch(error => this._failedLoadingExtensionScript(error));
             const fakeWorkerId = this.nextExtensionWorker++;
@@ -244,7 +257,7 @@ class ExtensionManager {
         /* eslint-disable max-len */
         let ExtensionWorker;
         if (sandboxMode === 'worker') {
-            ExtensionWorker = require('worker-loader?name=js/extension-worker/extension-worker.[hash].js!./extension-worker');
+            ExtensionWorker = ExtensionWorkerClass;
         } else if (sandboxMode === 'iframe') {
             ExtensionWorker = (await import(/* webpackChunkName: "iframe-extension-worker" */ './tw-iframe-extension-worker')).default;
         } else {
@@ -627,4 +640,4 @@ class ExtensionManager {
     }
 }
 
-module.exports = ExtensionManager;
+export default ExtensionManager;

@@ -17,9 +17,11 @@
  *    they use. Can not rely on the default JS generator.
  */
 
-const {InputOpcode, InputType} = require('./enums');
+import __imported_1 from './enums';
+const {InputOpcode, InputType} = __imported_1;
 // eslint-disable-next-line no-unused-vars
-const {IntermediateInput, IntermediateStackBlock, IntermediateStack} = require('./intermediate');
+import __imported_2 from './intermediate';
+const {IntermediateInput, IntermediateStackBlock, IntermediateStack} = __imported_2;
 
 class IRGeneratorStub {
     // Doesn't seem like extensions override anything, though the class may
@@ -346,4 +348,4 @@ const oldCompilerCompatibility = {
     JSGeneratorStub
 };
 
-module.exports = oldCompilerCompatibility;
+export default oldCompilerCompatibility;

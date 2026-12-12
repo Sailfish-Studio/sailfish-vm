@@ -127,4 +127,4 @@ class FrameLoop {
     }
 }
 
-module.exports = FrameLoop;
+export default FrameLoop;

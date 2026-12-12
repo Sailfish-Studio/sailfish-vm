@@ -1,9 +1,9 @@
-const ScratchCommon = require('./tw-extension-api-common');
-const createScratchX = require('./tw-scratchx-compatibility-layer');
-const AsyncLimiter = require('../util/async-limiter');
-const createTranslate = require('./tw-l10n');
-const staticFetch = require('../util/tw-static-fetch');
-const loadScriptElement = require('./tw-load-script-element');
+import ScratchCommon from './tw-extension-api-common';
+import createScratchX from './tw-scratchx-compatibility-layer';
+import AsyncLimiter from '../util/async-limiter';
+import createTranslate from './tw-l10n';
+import staticFetch from '../util/tw-static-fetch';
+import loadScriptElement from './tw-load-script-element';
 
 /* eslint-disable require-await */
 
@@ -196,7 +196,7 @@ const loadUnsandboxedExtension = (extensionURL, vm) => new Promise((resolve, rej
 const limiter = new AsyncLimiter(loadUnsandboxedExtension, 1);
 const load = (extensionURL, vm) => limiter.do(extensionURL, vm);
 
-module.exports = {
+export default {
     setupUnsandboxedExtensionAPI,
     load
 };

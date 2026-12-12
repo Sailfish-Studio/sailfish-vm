@@ -7,7 +7,7 @@
  * unreliable browser APIs.
  */
 
-const Base64Util = require('./base64-util');
+import Base64Util from './base64-util';
 
 /**
  * @param {string} url
@@ -33,4 +33,4 @@ const staticFetch = url => {
     return null;
 };
 
-module.exports = staticFetch;
+export default staticFetch;

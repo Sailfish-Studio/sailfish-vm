@@ -20,4 +20,4 @@ class VariablePool {
     }
 }
 
-module.exports = VariablePool;
+export default VariablePool;

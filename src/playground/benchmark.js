@@ -35,21 +35,21 @@ class LoadingMiddleware {
     }
 }
 
-const importLoadCostume = require('../import/load-costume');
+import importLoadCostume from '../import/load-costume';
 const costumeMiddleware = new LoadingMiddleware();
 importLoadCostume.loadCostume = costumeMiddleware.install(importLoadCostume, importLoadCostume.loadCostume);
 
-const importLoadSound = require('../import/load-sound');
+import importLoadSound from '../import/load-sound';
 const soundMiddleware = new LoadingMiddleware();
 importLoadSound.loadSound = soundMiddleware.install(importLoadSound, importLoadSound.loadSound);
 
-const ScratchStorage = require('@sailfish/storage');
-const VirtualMachine = require('..');
-const Runtime = require('../engine/runtime');
+import ScratchStorage from '@sailfish/storage';
+import VirtualMachine from '..';
+import Runtime from '../engine/runtime';
 
-const ScratchRender = require('@sailfish/render');
-const AudioEngine = require('@sailfish/audio');
-const ScratchSVGRenderer = require('@sailfish/svg');
+import ScratchRender from '@sailfish/render';
+import AudioEngine from '@sailfish/audio';
+import ScratchSVGRenderer from '@sailfish/svg';
 
 const Scratch = window.Scratch = window.Scratch || {};
 

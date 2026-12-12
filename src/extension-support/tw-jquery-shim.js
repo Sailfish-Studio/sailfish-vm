@@ -6,7 +6,7 @@
  * It's just supposed to be enough to make existing ScratchX extensions work, nothing more.
  */
 
-const log = require('../util/log');
+import log from '../util/log';
 
 const jQuery = () => {
     throw new Error('Not implemented');
@@ -109,4 +109,4 @@ jQuery.ajax = async (arg1, arg2) => {
     }
 };
 
-module.exports = jQuery;
+export default jQuery;

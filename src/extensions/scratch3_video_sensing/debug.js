@@ -4,10 +4,10 @@
  * @file debug.js
  */
 
-const VideoMotion = require('./library');
-const VideoMotionView = require('./view');
+import VideoMotion from './library';
+import VideoMotionView from './view';
 
-module.exports = {
+export default {
     VideoMotion,
     VideoMotionView
 };

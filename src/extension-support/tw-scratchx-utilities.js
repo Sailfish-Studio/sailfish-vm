@@ -19,7 +19,8 @@ const generateExtensionId = scratchXName => {
  */
 const argumentIndexToId = i => i.toString();
 
-module.exports = {
+export {generateExtensionId, argumentIndexToId};
+export default {
     generateExtensionId,
     argumentIndexToId
 };

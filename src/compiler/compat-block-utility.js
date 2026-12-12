@@ -1,6 +1,6 @@
 // @ts-check
 
-const BlockUtility = require('../engine/block-utility');
+import BlockUtility from '../engine/block-utility';
 
 class CompatibilityLayerBlockUtility extends BlockUtility {
     constructor () {
@@ -42,4 +42,4 @@ class CompatibilityLayerBlockUtility extends BlockUtility {
 }
 
 // Export a single instance to be reused.
-module.exports = new CompatibilityLayerBlockUtility();
+export default new CompatibilityLayerBlockUtility();

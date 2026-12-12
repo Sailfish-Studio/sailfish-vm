@@ -134,7 +134,7 @@ const interpolate = (runtime, time) => {
     }
 };
 
-module.exports = {
+export default {
     setupInitialState,
     interpolate
 };

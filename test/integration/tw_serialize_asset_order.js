@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const {test} = require('node:test');
 const assert = require('node:assert');
-const JSZip = require('@turbowarp/jszip');
+const JSZip = require('@sailfish/jszip');
 const VM = require('../../src/virtual-machine');
 const makeTestStorage = require('../fixtures/make-test-storage');
 

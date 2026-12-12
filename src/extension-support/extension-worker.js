@@ -1,12 +1,13 @@
 /* eslint-env worker */
 
-const ScratchCommon = require('./tw-extension-api-common');
-const createScratchX = require('./tw-scratchx-compatibility-layer');
-const dispatch = require('../dispatch/worker-dispatch');
-const log = require('../util/log');
-const {isWorker} = require('./tw-extension-worker-context');
-const createTranslate = require('./tw-l10n');
-const loadScriptElement = require('./tw-load-script-element');
+import ScratchCommon from './tw-extension-api-common';
+import createScratchX from './tw-scratchx-compatibility-layer';
+import dispatch from '../dispatch/worker-dispatch';
+import log from '../util/log';
+import __imported_7 from './tw-extension-worker-context';
+const {isWorker} = __imported_7;
+import createTranslate from './tw-l10n';
+import loadScriptElement from './tw-load-script-element';
 
 const translate = createTranslate(null);
 

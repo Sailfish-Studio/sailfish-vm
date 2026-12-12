@@ -7,15 +7,10 @@
 // open projects not made with Sailfish Studio and we want costumes exported from there to
 // have their center saved even if they haven't been edited.
 
-let _TextEncoder;
-let _TextDecoder;
-if (typeof TextEncoder === 'undefined') {
-    _TextEncoder = require('text-encoding').TextEncoder;
-    _TextDecoder = require('text-encoding').TextDecoder;
-} else {
-    _TextEncoder = TextEncoder;
-    _TextDecoder = TextDecoder;
-}
+import {TextEncoder as TextEncoderPolyfill, TextDecoder as TextDecoderPolyfill} from 'text-encoding';
+
+const _TextEncoder = typeof TextEncoder === 'undefined' ? TextEncoderPolyfill : TextEncoder;
+const _TextDecoder = typeof TextDecoder === 'undefined' ? TextDecoderPolyfill : TextDecoder;
 
 // Using literal HTML comments tokens will cause this script to be very hard to inline in
 // a <script> element, so we'll instead do this terrible hack which the minifier probably
@@ -72,7 +67,7 @@ const exportCostume = costume => {
     return new _TextEncoder().encode(decodedData);
 };
 
-module.exports = {
+export default {
     parseVectorMetadata,
     exportCostume
 };

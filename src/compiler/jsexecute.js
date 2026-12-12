@@ -15,11 +15,16 @@
  */
 const RETIRE_MAGIC = 1;
 
+import Timer from '../util/timer';
+import Cast from '../util/cast';
+import log from '../util/log';
+import blockUtility from './compat-block-utility';
+
 const globalState = {
-    Timer: require('../util/timer'),
-    Cast: require('../util/cast'),
-    log: require('../util/log'),
-    blockUtility: require('./compat-block-utility'),
+    Timer,
+    Cast,
+    log,
+    blockUtility,
     /** @type{import("../engine/thread")?} */
     thread: null
 };
@@ -689,4 +694,4 @@ execute.saveGlobalState = saveGlobalState;
 execute.restoreGlobalState = restoreGlobalState;
 execute.RETIRE_MAGIC = RETIRE_MAGIC;
 
-module.exports = execute;
+export default execute;

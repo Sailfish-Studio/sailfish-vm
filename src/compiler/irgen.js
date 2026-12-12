@@ -1,20 +1,21 @@
 // @ts-check
 
-const Cast = require('../util/cast');
-const StringUtil = require('../util/string-util');
-const BlockType = require('../extension-support/block-type');
-const Variable = require('../engine/variable');
-const log = require('../util/log');
-const compatBlocks = require('./compat-blocks');
-const {StackOpcode, InputOpcode, InputType} = require('./enums.js');
-const {
+import Cast from '../util/cast';
+import StringUtil from '../util/string-util';
+import BlockType from '../extension-support/block-type';
+import Variable from '../engine/variable';
+import log from '../util/log';
+import compatBlocks from './compat-blocks';
+import __imported_8 from './enums.js';
+const {StackOpcode, InputOpcode, InputType} = __imported_8;
+import {
     IntermediateStackBlock,
     IntermediateInput,
     IntermediateStack,
     IntermediateScript,
     IntermediateRepresentation
-} = require('./intermediate');
-const oldCompilerCompatiblity = require('./old-compiler-compatibility.js');
+} from './intermediate.js';
+import oldCompilerCompatiblity from './old-compiler-compatibility.js';
 
 /**
  * @fileoverview Generate intermediate representations from Scratch blocks.
@@ -1560,7 +1561,9 @@ class IRGenerator {
     }
 }
 
-module.exports = {
+export {ScriptTreeGenerator, IRGenerator};
+
+export default {
     ScriptTreeGenerator,
     IRGenerator
 };

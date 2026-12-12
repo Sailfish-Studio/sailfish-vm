@@ -1,4 +1,5 @@
-const log = require('../util/log');
+import log from '../util/log';
+import compile from '../compiler/compile';
 
 /**
  * Recycle bin for empty stackFrame objects
@@ -475,8 +476,6 @@ class Thread {
             return;
         }
 
-        // importing the compiler here avoids circular dependency issues
-        const compile = require('../compiler/compile');
 
         this.triedToCompile = true;
 
@@ -541,4 +540,4 @@ class Thread {
 // for extensions
 Thread._StackFrame = _StackFrame;
 
-module.exports = Thread;
+export default Thread;

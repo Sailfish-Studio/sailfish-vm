@@ -1,23 +1,24 @@
 // @ts-check
 
-const log = require('../util/log');
-const BlockType = require('../extension-support/block-type');
-const VariablePool = require('./variable-pool');
-const jsexecute = require('./jsexecute');
-const environment = require('./environment');
-const {StackOpcode, InputOpcode, InputType} = require('./enums.js');
-const oldCompilerCompatibility = require('./old-compiler-compatibility.js');
-const Sampler = require('../engine/tw-sampler.js');
+import log from '../util/log';
+import BlockType from '../extension-support/block-type';
+import VariablePool from './variable-pool';
+import jsexecute from './jsexecute';
+import environment from './environment';
+import __imported_8 from './enums.js';
+const {StackOpcode, InputOpcode, InputType} = __imported_8;
+import oldCompilerCompatibility from './old-compiler-compatibility.js';
+import Sampler from '../engine/tw-sampler.js';
 
 // These imports are used by jsdoc comments but eslint doesn't know that
 /* eslint-disable no-unused-vars */
-const {
+import {
     IntermediateStackBlock,
     IntermediateInput,
     IntermediateStack,
     IntermediateScript,
     IntermediateRepresentation
-} = require('./intermediate');
+} from './intermediate.js';
 /* eslint-enable no-unused-vars */
 
 /**
@@ -1258,4 +1259,4 @@ JSGenerator.unstable_exports = {
 // Test hook used by automated snapshot testing.
 JSGenerator.testingApparatus = null;
 
-module.exports = JSGenerator;
+export default JSGenerator;

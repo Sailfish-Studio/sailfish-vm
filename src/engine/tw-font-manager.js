@@ -1,7 +1,7 @@
-const EventEmitter = require('events');
-const AssetUtil = require('../util/tw-asset-util');
-const StringUtil = require('../util/string-util');
-const log = require('../util/log');
+import EventEmitter from 'events';
+import AssetUtil from '../util/tw-asset-util';
+import StringUtil from '../util/string-util';
+import log from '../util/log';
 
 /*
  * In general in this file, note that font names in browsers are case-insensitive
@@ -322,4 +322,4 @@ class FontManager extends EventEmitter {
     }
 }
 
-module.exports = FontManager;
+export default FontManager;

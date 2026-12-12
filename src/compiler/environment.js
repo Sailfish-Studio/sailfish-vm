@@ -16,6 +16,6 @@ const supportsNullishCoalescing = () => {
     }
 };
 
-module.exports = {
+export default {
     supportsNullishCoalescing: supportsNullishCoalescing()
 };

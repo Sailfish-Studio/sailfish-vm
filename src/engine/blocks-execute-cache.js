@@ -11,9 +11,11 @@
  * @param {Blocks} blocks Blocks containing the expected blockId
  * @param {string} blockId blockId for the desired execute cache
  */
-exports.getCached = function () {
-    throw new Error('blocks.js has not initialized BlocksExecuteCache');
+const BlocksExecuteCache = {
+    getCached () {
+        throw new Error('blocks.js has not initialized BlocksExecuteCache');
+    }
 };
 
-// Call after the default throwing getCached is assigned for Blocks to replace.
-require('./blocks');
+// @why 不再 require('./blocks')：ESM 循环 import 会触发 TDZ；由 blocks.js 覆盖 getCached。
+export default BlocksExecuteCache;

@@ -157,4 +157,4 @@ const compress = projectData => {
     }
 };
 
-module.exports = compress;
+export default compress;

@@ -54,4 +54,4 @@ const loadScriptElement = url => new Promise((resolve, reject) => {
     document.body.appendChild(script);
 });
 
-module.exports = loadScriptElement;
+export default loadScriptElement;
