@@ -3,12 +3,6 @@
 // Instead we must add a small amount of extra information to the end of exported SVGs
 // that can be read on import.
 
-// Adding this comment in scratch-paint is not a viable approach because the user can
-// open projects not made with Sailfish Studio and we want costumes exported from there to
-// have their center saved even if they haven't been edited.
-
-
-
 // Using literal HTML comments tokens will cause this script to be very hard to inline in
 // a <script> element, so we'll instead do this terrible hack which the minifier probably
 // won't be able to optimize away.
@@ -19,19 +13,27 @@ const regex = new RegExp(
     `${HTML_COMMENT_START}rotationCenter:(-?[\\d\\.]+):(-?[\\d\\.]+)${HTML_COMMENT_END}$`
 );
 
+/** A costume as needed by the export code. */
+export interface ExportCostume {
+    asset: {data: Uint8Array};
+    dataFormat: string;
+    rotationCenterX: number;
+    rotationCenterY: number;
+}
+
 /**
- * @param {string} svgString SVG source
- * @returns {[number, number]|null} The detected rotation center of the SVG, if any.
+ * @param svgString SVG source
+ * @returns The detected rotation center of the SVG, if any.
  */
-const parseVectorMetadata = svgString => {
+const parseVectorMetadata = (svgString: string): [number, number] | null => {
     // TODO: see if this is slow on large strings
     const match = svgString.match(regex);
     if (!match) {
         return null;
     }
 
-    const detectedX = +match[1];
-    const detectedY = +match[2];
+    const detectedX = +(match[1] as string);
+    const detectedY = +(match[2] as string);
     if (Number.isNaN(detectedX) || Number.isNaN(detectedY)) {
         return null;
     }
@@ -40,11 +42,10 @@ const parseVectorMetadata = svgString => {
 };
 
 /**
- * @param {Costume} costume scratch-vm costume object
- * @returns {Uint8Array} Binary data to export
+ * @param costume scratch-vm costume object
+ * @returns Binary data to export
  */
-const exportCostume = costume => {
-    /** @type {Uint8Array} */
+const exportCostume = (costume: ExportCostume): Uint8Array => {
     const originalData = costume.asset.data;
 
     if (costume.dataFormat !== 'svg') {
@@ -64,6 +65,7 @@ const exportCostume = costume => {
     return new TextEncoder().encode(decodedData);
 };
 
+export {parseVectorMetadata, exportCostume};
 export default {
     parseVectorMetadata,
     exportCostume

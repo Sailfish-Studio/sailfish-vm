@@ -2,7 +2,7 @@
 // order can affect script execution order as they always come first.
 // https://tc39.es/ecma262/#sec-ordinaryownpropertykeys
 const SOUP = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#%()*+,-./:;=?@[]^_`{|}~';
-const generateId = i => {
+const generateId = (i: number): string => {
     let str = '';
     while (i >= 0) {
         str = SOUP[i % SOUP.length] + str;
@@ -12,6 +12,10 @@ const generateId = i => {
 };
 
 class Pool {
+    generatedIds: Map<string, string>;
+    references: Map<string, number>;
+    skippedIds: Set<string>;
+
     constructor () {
         this.generatedIds = new Map();
         this.references = new Map();
@@ -20,14 +24,14 @@ class Pool {
         // We don't bother listing many here because most would take more than ten million items to be used
         this.skippedIds.add('of');
     }
-    skip (id) {
+    skip (id: string): void {
         this.skippedIds.add(id);
     }
-    addReference (id) {
+    addReference (id: string): void {
         const currentCount = this.references.get(id) || 0;
         this.references.set(id, currentCount + 1);
     }
-    generateNewIds () {
+    generateNewIds (): void {
         const entries = Array.from(this.references.entries());
         // The most used original IDs should get the shortest new IDs.
         entries.sort((a, b) => b[1] - a[1]);
@@ -46,15 +50,42 @@ class Pool {
             i++;
         }
     }
-    getNewId (originalId) {
+    getNewId (originalId: string): string {
         if (this.generatedIds.has(originalId)) {
-            return this.generatedIds.get(originalId);
+            return this.generatedIds.get(originalId) as string;
         }
         return originalId;
     }
 }
 
-const compress = projectData => {
+/** A block in an sb3 project. */
+interface CompressBlock {
+    parent?: string | null;
+    next?: string | null;
+    comment?: string | null;
+    inputs: Record<string, unknown[]>;
+}
+
+/** A comment in an sb3 project. */
+interface CompressComment {
+    blockId?: string | null;
+}
+
+/** A target in an sb3 project. */
+interface CompressTarget {
+    variables: Record<string, unknown>;
+    lists: Record<string, unknown>;
+    broadcasts: Record<string, unknown>;
+    blocks: Record<string, CompressBlock | unknown[]>;
+    comments: Record<string, CompressComment>;
+}
+
+/** An sb3 project. */
+export interface CompressProjectData {
+    targets: CompressTarget[];
+}
+
+const compress = (projectData: CompressProjectData): void => {
     // projectData is modified in-place
 
     // The optimization here is not optimal. This is intentional.
@@ -81,6 +112,7 @@ const compress = projectData => {
         }
         for (const blockId of Object.keys(target.blocks)) {
             const block = target.blocks[blockId];
+            if (!block) continue;
             pool.addReference(blockId);
             if (Array.isArray(block)) {
                 // Compressed native
@@ -107,6 +139,7 @@ const compress = projectData => {
 
         for (const commentId of Object.keys(target.comments)) {
             const comment = target.comments[commentId];
+            if (!comment) continue;
             pool.addReference(commentId);
             if (comment.blockId) {
                 pool.addReference(comment.blockId);
@@ -116,10 +149,11 @@ const compress = projectData => {
 
     pool.generateNewIds();
     for (const target of projectData.targets) {
-        const newBlocks = {};
-        const newComments = {};
+        const newBlocks: Record<string, CompressBlock | unknown[]> = {};
+        const newComments: Record<string, CompressComment> = {};
         for (const blockId of Object.keys(target.blocks)) {
             const block = target.blocks[blockId];
+            if (!block) continue;
             newBlocks[pool.getNewId(blockId)] = block;
             if (Array.isArray(block)) {
                 // Compressed native
@@ -146,6 +180,7 @@ const compress = projectData => {
 
         for (const commentId of Object.keys(target.comments)) {
             const comment = target.comments[commentId];
+            if (!comment) continue;
             newComments[pool.getNewId(commentId)] = comment;
             if (comment.blockId) {
                 comment.blockId = pool.getNewId(comment.blockId);
