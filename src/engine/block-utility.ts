@@ -36,7 +36,7 @@ class BlockUtility {
      * The target the primitive is working on.
      */
     get target (): Target {
-        return this.thread!.target;
+        return this.thread!.target as Target;
     }
 
     /**
@@ -61,7 +61,9 @@ class BlockUtility {
      * The stack frame used by loop and other blocks to track internal state.
      */
     get stackFrame (): Record<string, unknown> {
-        const frame = this.thread!.peekStackFrame() as Record<string, unknown>;
+        const frame = this.thread!.peekStackFrame() as unknown as {
+            executionContext?: Record<string, unknown> | null;
+        };
         if (frame.executionContext === null || typeof frame.executionContext === 'undefined') {
             frame.executionContext = {};
         }
@@ -162,8 +164,8 @@ class BlockUtility {
      * @param procedureCode Procedure code for procedure to query.
      * @returns List of param names for a procedure.
      */
-    getProcedureParamNamesAndIds (procedureCode: string): unknown[] {
-        return this.thread!.target.blocks.getProcedureParamNamesAndIds(procedureCode);
+    getProcedureParamNamesAndIds (procedureCode: string): string[] | null {
+        return this.thread!.target!.blocks.getProcedureParamNamesAndIds(procedureCode);
     }
 
     /**
@@ -171,8 +173,8 @@ class BlockUtility {
      * @param procedureCode Procedure code for procedure to query.
      * @returns List of param names for a procedure.
      */
-    getProcedureParamNamesIdsAndDefaults (procedureCode: string): unknown[] {
-        return this.thread!.target.blocks.getProcedureParamNamesIdsAndDefaults(procedureCode);
+    getProcedureParamNamesIdsAndDefaults (procedureCode: string): string[] | null {
+        return this.thread!.target!.blocks.getProcedureParamNamesIdsAndDefaults(procedureCode);
     }
 
     /**

@@ -1,11 +1,14 @@
-import log from '../util/log';
-import compile from '../compiler/compile';
+import log from '../util/log.js';
+import compile from '../compiler/compile.js';
+import type Target from './target.js';
+import type Blocks from './blocks.js';
+import type Timer from '../util/timer.js';
 
 /**
  * Recycle bin for empty stackFrame objects
  * @type Array<_StackFrame>
  */
-const _stackFrameFreeList = [];
+const _stackFrameFreeList: _StackFrame[] = [];
 
 /**
  * A frame used for each level of the stack. A general purpose
@@ -15,7 +18,17 @@ const _stackFrameFreeList = [];
  * @private
  */
 class _StackFrame {
-    constructor (warpMode) {
+    isLoop: boolean;
+    warpMode: boolean;
+    justReported: unknown;
+    reporting: string;
+    reported: Record<string, unknown> | null;
+    waitingReporter: string | null;
+    params: Record<string, unknown> | null;
+    executionContext: Record<string, unknown> | null;
+    op: {id: string; [key: string]: unknown} | null;
+
+    constructor (warpMode: boolean) {
         /**
          * Whether this level of the stack is a loop.
          * @type {boolean}
@@ -97,7 +110,7 @@ class _StackFrame {
      * @param {?boolean} warpMode defaults to current warpMode
      * @returns {_StackFrame} this
      */
-    reuse (warpMode = this.warpMode) {
+    reuse (warpMode: boolean = this.warpMode): _StackFrame {
         this.reset();
         this.warpMode = Boolean(warpMode);
         return this;
@@ -108,20 +121,20 @@ class _StackFrame {
      * @param {boolean} warpMode Enable warpMode on this frame.
      * @returns {_StackFrame} The clean stack frame with correct warpMode setting.
      */
-    static create (warpMode) {
+    static create (warpMode: boolean | undefined): _StackFrame {
         const stackFrame = _stackFrameFreeList.pop();
         if (typeof stackFrame !== 'undefined') {
             stackFrame.warpMode = Boolean(warpMode);
             return stackFrame;
         }
-        return new _StackFrame(warpMode);
+        return new _StackFrame(Boolean(warpMode));
     }
 
     /**
      * Put a stack frame object into the recycle bin for reuse.
      * @param {_StackFrame} stackFrame The frame to reset and recycle.
      */
-    static release (stackFrame) {
+    static release (stackFrame: _StackFrame | undefined): void {
         if (typeof stackFrame !== 'undefined') {
             _stackFrameFreeList.push(stackFrame.reset());
         }
@@ -134,7 +147,30 @@ class _StackFrame {
  * @constructor
  */
 class Thread {
-    constructor (firstBlock) {
+    static _StackFrame: typeof _StackFrame;
+
+    topBlock: string;
+    stack: Array<string | null | undefined>;
+    stackFrames: _StackFrame[];
+    status: number;
+    isKilled: boolean;
+    target: Target | null;
+    blockContainer: Blocks | null;
+    requestScriptGlowInFrame: boolean;
+    blockGlowInFrame: string | null;
+    warpTimer: Timer | null;
+    justReported: unknown;
+    triedToCompile: boolean;
+    isCompiled: boolean;
+    timer: Timer | null;
+    generator: Generator | null;
+    compiledFunction: ((...args: unknown[]) => unknown) | null;
+    procedures: Record<string, unknown> | null;
+    executableHat: boolean;
+    compatibilityStackFrame: Record<string, unknown> | null;
+    stackClick: boolean | undefined;
+
+    constructor (firstBlock: string) {
         /**
          * ID of top block of the thread
          * @type {!string}
@@ -274,20 +310,20 @@ class Thread {
      * @param {string} topBlock ID of the thread's top block.
      * @returns {string} A unique ID for this target and thread.
      */
-    static getIdFromTargetAndBlock (target, topBlock) {
+    static getIdFromTargetAndBlock (target: Target, topBlock: string): string {
         // & should never appear in any IDs, so we can use it as a separator
         return `${target.id}&${topBlock}`;
     }
 
     getId () {
-        return Thread.getIdFromTargetAndBlock(this.target, this.topBlock);
+        return Thread.getIdFromTargetAndBlock(this.target!, this.topBlock);
     }
 
     /**
      * Push stack and update stack frames appropriately.
      * @param {?string} blockId Block ID to push to stack.
      */
-    pushStack (blockId) {
+    pushStack (blockId: string | null): void {
         this.stack.push(blockId);
         // Push an empty stack frame, if we need one.
         // Might not, if we just popped the stack.
@@ -302,16 +338,16 @@ class Thread {
      * (avoids popping and re-pushing a new stack frame - keeps the warpmode the same
      * @param {string} blockId Block ID to push to stack.
      */
-    reuseStackForNextBlock (blockId) {
+    reuseStackForNextBlock (blockId: string | null | undefined): void {
         this.stack[this.stack.length - 1] = blockId;
-        this.stackFrames[this.stackFrames.length - 1].reuse();
+        (this.stackFrames[this.stackFrames.length - 1] as _StackFrame).reuse();
     }
 
     /**
      * Pop last block on the stack and its stack frame.
      * @return {string} Block ID popped from the stack.
      */
-    popStack () {
+    popStack (): string | null | undefined {
         _StackFrame.release(this.stackFrames.pop());
         return this.stack.pop();
     }
@@ -322,15 +358,15 @@ class Thread {
     stopThisScript () {
         let blockID = this.peekStack();
         while (blockID !== null) {
-            const block = this.target.blocks.getBlock(blockID);
+            const block = this.target!.blocks.getBlock(blockID) as {opcode?: string} | null;
 
             // Reporter form of procedures_call
-            if (this.peekStackFrame().waitingReporter) {
+            if (this.peekStackFrame()!.waitingReporter) {
                 break;
             }
 
             // Command form of procedures_call
-            if (typeof block !== 'undefined' && block.opcode === 'procedures_call') {
+            if (block && block.opcode === 'procedures_call') {
                 // By definition, if we get here, the procedure is done, so skip ahead so
                 // the arguments won't be re-evaluated and then discarded as frozen state
                 // about which arguments have been evaluated is lost.
@@ -354,8 +390,8 @@ class Thread {
      * Get top stack item.
      * @return {?string} Block ID on top of stack.
      */
-    peekStack () {
-        return this.stack.length > 0 ? this.stack[this.stack.length - 1] : null;
+    peekStack (): string | null {
+        return this.stack.length > 0 ? this.stack[this.stack.length - 1] as string : null;
     }
 
 
@@ -363,23 +399,23 @@ class Thread {
      * Get top stack frame.
      * @return {?object} Last stack frame stored on this thread.
      */
-    peekStackFrame () {
-        return this.stackFrames.length > 0 ? this.stackFrames[this.stackFrames.length - 1] : null;
+    peekStackFrame (): _StackFrame | null {
+        return this.stackFrames.length > 0 ? this.stackFrames[this.stackFrames.length - 1] as _StackFrame : null;
     }
 
     /**
      * Get stack frame above the current top.
      * @return {?object} Second to last stack frame stored on this thread.
      */
-    peekParentStackFrame () {
-        return this.stackFrames.length > 1 ? this.stackFrames[this.stackFrames.length - 2] : null;
+    peekParentStackFrame (): _StackFrame | null {
+        return this.stackFrames.length > 1 ? this.stackFrames[this.stackFrames.length - 2] as _StackFrame : null;
     }
 
     /**
      * Push a reported value to the parent of the current stack frame.
      * @param {*} value Reported value to push.
      */
-    pushReportedValue (value) {
+    pushReportedValue (value: unknown): void {
         this.justReported = typeof value === 'undefined' ? null : value;
     }
 
@@ -387,7 +423,7 @@ class Thread {
      * Initialize procedure parameters on this stack frame.
      */
     initParams () {
-        const stackFrame = this.peekStackFrame();
+        const stackFrame = this.peekStackFrame() as _StackFrame;
         if (stackFrame.params === null) {
             stackFrame.params = {};
         }
@@ -399,9 +435,9 @@ class Thread {
      * @param {!string} paramName Name of parameter.
      * @param {*} value Value to set for parameter.
      */
-    pushParam (paramName, value) {
-        const stackFrame = this.peekStackFrame();
-        stackFrame.params[paramName] = value;
+    pushParam (paramName: string, value: unknown): void {
+        const stackFrame = this.peekStackFrame() as _StackFrame;
+        (stackFrame.params as Record<string, unknown>)[paramName] = value;
     }
 
     /**
@@ -409,10 +445,10 @@ class Thread {
      * @param {!string} paramName Name of parameter.
      * @return {*} value Value for parameter.
      */
-    getParam (paramName) {
+    getParam (paramName: string): unknown {
         for (let i = this.stackFrames.length - 1; i >= 0; i--) {
             const frame = this.stackFrames[i];
-            if (frame.params === null) {
+            if (!frame || frame.params === null) {
                 continue;
             }
             if (Object.prototype.hasOwnProperty.call(frame.params, paramName)) {
@@ -424,7 +460,7 @@ class Thread {
     }
 
     getAllparams () {
-        const stackFrame = this.peekStackFrame();
+        const stackFrame = this.peekStackFrame() as _StackFrame;
         return stackFrame.params;
     }
 
@@ -443,7 +479,7 @@ class Thread {
      * where execution proceeds from one block to the next.
      */
     goToNextBlock () {
-        const nextBlockId = this.target.blocks.getNextBlock(this.peekStack());
+        const nextBlockId = this.target!.blocks.getNextBlock(this.peekStack()) ?? null;
         this.reuseStackForNextBlock(nextBlockId);
     }
 
@@ -453,14 +489,17 @@ class Thread {
      * @param {!string} procedureCode Procedure code of procedure being called.
      * @return {boolean} True if the call appears recursive.
      */
-    isRecursiveCall (procedureCode) {
+    isRecursiveCall (procedureCode: string): boolean {
         let callCount = 5; // Max number of enclosing procedure calls to examine.
         const sp = this.stackFrames.length - 1;
         for (let i = sp - 1; i >= 0; i--) {
-            const block = this.target.blocks.getBlock(this.stackFrames[i].op.id) ||
-                this.target.runtime.flyoutBlocks.getBlock(this.stackFrames[i].op.id);
-            if (block.opcode === 'procedures_call' &&
-                block.mutation.proccode === procedureCode) {
+            const frame = this.stackFrames[i];
+            if (!frame || !frame.op) continue;
+            const block = (this.target!.blocks.getBlock(frame.op.id) ||
+                this.target!.runtime.flyoutBlocks.getBlock(frame.op.id)) as
+                {opcode?: string; mutation?: {proccode?: string}} | null;
+            if (block && block.opcode === 'procedures_call' &&
+                block.mutation && block.mutation.proccode === procedureCode) {
                 return true;
             }
             if (--callCount < 0) return false;
@@ -486,7 +525,7 @@ class Thread {
 
         const topBlock = this.topBlock;
         // Flyout blocks are stored in a special block container.
-        const blocks = this.blockContainer.getBlock(topBlock) ? this.blockContainer : this.target.runtime.flyoutBlocks;
+        const blocks = this.blockContainer.getBlock(topBlock) ? this.blockContainer : this.target!.runtime.flyoutBlocks;
         const cachedResult = canCache && blocks.getCachedCompileResult(topBlock);
         // If there is a cached error, do not attempt to recompile.
         if (cachedResult && !cachedResult.success) {
@@ -503,11 +542,11 @@ class Thread {
                     blocks.cacheCompileResult(topBlock, result);
                 }
             } catch (error) {
-                log.error('cannot compile script', this.target.getName(), error);
+                log.error('cannot compile script', this.target!.getName(), error);
                 if (canCache) {
                     blocks.cacheCompileError(topBlock, error);
                 }
-                this.target.runtime.emitCompileError(this.target, error);
+                this.target!.runtime.emitCompileError(this.target!, error);
                 return;
             }
         }

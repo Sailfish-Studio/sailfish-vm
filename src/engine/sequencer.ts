@@ -242,7 +242,7 @@ class Sequencer {
                 thread.status = Thread.STATUS_RUNNING;
                 // In warp mode, yielded blocks are re-executed immediately.
                 if (isWarpMode &&
-                    thread.warpTimer.timeElapsed() <= Sequencer.WARP_TIME) {
+                    thread.warpTimer!.timeElapsed() <= Sequencer.WARP_TIME) {
                     continue;
                 }
                 return;
@@ -285,7 +285,7 @@ class Sequencer {
                     // Unless we're in warp mode - then only return if the
                     // warp timer is up.
                     if (!isWarpMode ||
-                        thread.warpTimer.timeElapsed() > Sequencer.WARP_TIME) {
+                        thread.warpTimer!.timeElapsed() > Sequencer.WARP_TIME) {
                         // Don't do anything to the stack, since loops need
                         // to be re-executed.
                         return;
@@ -317,7 +317,7 @@ class Sequencer {
             branchNum = 1;
         }
         const currentBlockId = thread.peekStack();
-        const branchId = thread.target.blocks.getBranch(
+        const branchId = thread.target!.blocks.getBranch(
             currentBlockId,
             branchNum
         );
@@ -336,7 +336,7 @@ class Sequencer {
      * @param {!string} procedureCode Procedure code of procedure to step to.
      */
     stepToProcedure (thread: Thread, procedureCode: string) {
-        const definition = thread.target.blocks.getProcedureDefinition(procedureCode);
+        const definition = thread.target!.blocks.getProcedureDefinition(procedureCode);
         if (!definition) {
             return;
         }
@@ -351,14 +351,16 @@ class Sequencer {
         thread.pushStack(definition);
         // In known warp-mode threads, only yield when time is up.
         if (peekStackFrame(thread).warpMode &&
-            thread.warpTimer.timeElapsed() > Sequencer.WARP_TIME) {
+            thread.warpTimer!.timeElapsed() > Sequencer.WARP_TIME) {
             thread.status = Thread.STATUS_YIELD;
         } else {
             // Look for warp-mode flag on definition, and set the thread
             // to warp-mode if needed.
-            const definitionBlock = thread.target.blocks.getBlock(definition);
-            const innerBlock = thread.target.blocks.getBlock(
-                definitionBlock.inputs.custom_block.block);
+            const definitionBlock = thread.target!.blocks.getBlock(definition) as
+                {inputs: {custom_block: {block: string}}} | null;
+            const innerBlock = thread.target!.blocks.getBlock(
+                definitionBlock ? definitionBlock.inputs.custom_block.block : '') as
+                {mutation?: {warp?: unknown}} | null;
             let doWarp = false;
             if (innerBlock && innerBlock.mutation) {
                 const warp = innerBlock.mutation.warp;
