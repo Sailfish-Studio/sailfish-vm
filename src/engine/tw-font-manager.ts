@@ -1,34 +1,74 @@
 import EventEmitter from 'events';
-import AssetUtil from '../util/tw-asset-util';
-import StringUtil from '../util/string-util';
-import log from '../util/log';
+import AssetUtil from '../util/tw-asset-util.js';
+import StringUtil from '../util/string-util.js';
+import log from '../util/log.js';
 
 /*
  * In general in this file, note that font names in browsers are case-insensitive
  * but are whitespace-sensitive.
  */
 
-/**
- * @typedef InternalFont
- * @property {boolean} system True if the font is built in to the system
- * @property {string} family The font's name
- * @property {string} fallback Fallback font family list
- * @property {Asset} [asset] scratch-storage asset if system: false
- */
+/** A font known to the VM. */
+export interface InternalFont {
+    /** True if the font is built in to the system. */
+    system: boolean;
+    /** The font's name. */
+    family: string;
+    /** Fallback font family list. */
+    fallback: string;
+    /** scratch-storage asset if system: false */
+    asset?: AssetLike;
+}
+
+/** Minimal asset surface used by font management. */
+export interface AssetLike {
+    data: Uint8Array | null;
+    dataFormat: string | null;
+    assetId: string;
+    encodeDataURI (): string;
+}
+
+/** Minimal renderer surface used by font management. */
+interface FontRenderer {
+    setCustomFonts? (fontfaces: Record<string, string>): Promise<unknown>;
+}
+
+/** Minimal runtime surface used by font management. */
+interface FontManagerRuntime {
+    renderer?: FontRenderer | null;
+    storage: {AssetType: {Font: string}};
+}
+
+/** A font entry as exposed to consumers (renderer / GUI). */
+export interface FontDescription {
+    system: boolean;
+    name: string;
+    family: string;
+    data: Uint8Array | null;
+    format: string | null;
+}
+
+/** Serialized font entry used in project.json. */
+interface SerializedFont {
+    system: boolean;
+    family: string;
+    fallback: string;
+    md5ext?: string;
+}
 
 /**
- * @param {string} font
- * @returns {string}
+ * @param font - untrusted font name
+ * @returns the font name with characters not allowed in a CSS family removed
  */
-const removeInvalidCharacters = font => font.replace(/[^-\w ]/g, '');
+const removeInvalidCharacters = (font: string): string => font.replace(/[^-\w ]/g, '');
 
 /**
- * @param {InternalFont[]} fonts Modified in-place
- * @param {InternalFont} newFont
- * @returns {InternalFont|null}
+ * @param fonts - list to modify in-place
+ * @param newFont - font to add
+ * @returns the previous font with the same family, if any
  */
-const addOrUpdateFont = (fonts, newFont) => {
-    let oldFont;
+const addOrUpdateFont = (fonts: InternalFont[], newFont: InternalFont): InternalFont | undefined => {
+    let oldFont: InternalFont | undefined;
     const oldIndex = fonts.findIndex(i => i.family.toLowerCase() === newFont.family.toLowerCase());
     if (oldIndex !== -1) {
         oldFont = fonts[oldIndex];
@@ -39,30 +79,29 @@ const addOrUpdateFont = (fonts, newFont) => {
 };
 
 class FontManager extends EventEmitter {
+    runtime: FontManagerRuntime;
+    fonts: InternalFont[];
+    restrictedFonts: Set<string>;
+
     /**
-     * @param {Runtime} runtime
+     * @param runtime - owning runtime
      */
-    constructor (runtime) {
+    constructor (runtime: FontManagerRuntime) {
         super();
 
-        /** @type {Runtime} */
         this.runtime = runtime;
-
-        /** @type {Array<InternalFont>} */
         this.fonts = [];
-
         /**
          * All entries should be lowercase.
-         * @type {Set<string>}
          */
         this.restrictedFonts = new Set();
     }
 
     /**
      * Prevents a family from being overridden by a custom font. The project may still use it as a system font.
-     * @param {string} family
+     * @param family - font family
      */
-    restrictFont (family) {
+    restrictFont (family: string): void {
         if (!this.isValidSystemFont(family)) {
             throw new Error('Invalid font');
         }
@@ -78,33 +117,35 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @param {string} family Untrusted font name input
-     * @returns {boolean} true if the family is valid for a system font
+     * @param family Untrusted font name input
+     * @returns true if the family is valid for a system font
      */
-    isValidSystemFont (family) {
+    isValidSystemFont (family: string): boolean {
         return /^[-\w ]+$/.test(family);
     }
 
     /**
-     * @param {string} family Untrusted font name input
-     * @returns {boolean} true if the family is valid for a custom font
+     * @param family Untrusted font name input
+     * @returns true if the family is valid for a custom font
      */
-    isValidCustomFont (family) {
+    isValidCustomFont (family: string): boolean {
         return /^[-\w ]+$/.test(family) && !this.restrictedFonts.has(family.toLowerCase());
     }
 
     /**
      * @deprecated only exists for extension compatibility, use isValidSystemFont or isValidCustomFont instead
+     * @param family - font family
+     * @returns whether the family is a valid system and custom font
      */
-    isValidFamily (family) {
+    isValidFamily (family: string): boolean {
         return this.isValidSystemFont(family) && this.isValidCustomFont(family);
     }
-    
+
     /**
-     * @param {string} family Untrusted font name input
-     * @returns {string}
+     * @param family Untrusted font name input
+     * @returns a system font name that is not in use yet
      */
-    getUnusedSystemFont (family) {
+    getUnusedSystemFont (family: string): string {
         return StringUtil.caseInsensitiveUnusedName(
             removeInvalidCharacters(family),
             this.fonts.map(i => i.family)
@@ -112,10 +153,10 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @param {string} family Untrusted font name input
-     * @returns {string}
+     * @param family Untrusted font name input
+     * @returns a custom font name that is not in use yet
      */
-    getUnusedCustomFont (family) {
+    getUnusedCustomFont (family: string): string {
         return StringUtil.caseInsensitiveUnusedName(
             removeInvalidCharacters(family),
             [
@@ -126,22 +167,22 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @param {string} family
-     * @returns {boolean}
+     * @param family - font family
+     * @returns whether the font is known
      */
-    hasFont (family) {
+    hasFont (family: string): boolean {
         return !!this.fonts.find(i => i.family.toLowerCase() === family.toLowerCase());
     }
 
-    changed () {
+    changed (): void {
         this.emit('change');
     }
 
     /**
-     * @param {string} family
-     * @param {string} fallback
+     * @param family - font family
+     * @param fallback - fallback font family list
      */
-    addSystemFont (family, fallback) {
+    addSystemFont (family: string, fallback: string): void {
         if (!this.isValidSystemFont(family)) {
             throw new Error('Invalid system font family');
         }
@@ -157,12 +198,12 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @param {string} family
-     * @param {string} fallback
-     * @param {Asset} asset scratch-storage asset
-     * @returns {Promise<unknown>} Resolves when the font is ready.
+     * @param family - font family
+     * @param fallback - fallback font family list
+     * @param asset scratch-storage asset
+     * @returns Resolves when the font is ready.
      */
-    addCustomFont (family, fallback, asset) {
+    addCustomFont (family: string, fallback: string, asset: AssetLike): Promise<unknown> {
         if (!this.isValidCustomFont(family)) {
             throw new Error('Invalid custom font family');
         }
@@ -178,9 +219,9 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @returns {Array<{system: boolean; name: string; family: string; data: Uint8Array | null; format: string | null}>}
+     * @returns the fonts as described to consumers
      */
-    getFonts () {
+    getFonts (): FontDescription[] {
         return this.fonts.map(font => ({
             system: font.system,
             name: font.family,
@@ -191,17 +232,17 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @param {number} index Corresponds to index from getFonts()
+     * @param index Corresponds to index from getFonts()
      */
-    deleteFont (index) {
+    deleteFont (index: number): void {
         const [removed] = this.fonts.splice(index, 1);
-        if (!removed.system) {
+        if (removed && !removed.system) {
             this.updateRenderer();
         }
         this.changed();
     }
 
-    clear () {
+    clear (): void {
         const hadNonSystemFont = this.fonts.some(i => !i.system);
         this.fonts = [];
         if (hadNonSystemFont) {
@@ -211,17 +252,17 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @returns {Promise<unknown>} Resolves when fonts are ready.
+     * @returns Resolves when fonts are ready.
      */
-    updateRenderer () {
+    updateRenderer (): Promise<unknown> {
         if (!this.runtime.renderer || !this.runtime.renderer.setCustomFonts) {
             return Promise.resolve();
         }
 
-        const fontfaces = {};
+        const fontfaces: Record<string, string> = {};
         for (const font of this.fonts) {
             if (!font.system) {
-                const uri = font.asset.encodeDataURI();
+                const uri = (font.asset as AssetLike).encodeDataURI();
                 const fontface = `@font-face { font-family: "${font.family}"; src: url("${uri}"); }`;
                 const family = `"${font.family}", ${font.fallback}`;
                 fontfaces[family] = fontface;
@@ -232,21 +273,22 @@ class FontManager extends EventEmitter {
 
     /**
      * Get data to save in project.json and sb3 files.
+     * @returns serialized fonts, or null when there are none
      */
-    serializeJSON () {
+    serializeJSON (): SerializedFont[] | null {
         if (this.fonts.length === 0) {
             return null;
         }
 
         return this.fonts.map(font => {
-            const serialized = {
+            const serialized: SerializedFont = {
                 system: font.system,
                 family: font.family,
                 fallback: font.fallback
             };
 
             if (!font.system) {
-                const asset = font.asset;
+                const asset = font.asset as AssetLike;
                 serialized.md5ext = `${asset.assetId}.${asset.dataFormat}`;
             }
 
@@ -255,21 +297,20 @@ class FontManager extends EventEmitter {
     }
 
     /**
-     * @returns {Asset[]} list of scratch-storage assets
+     * @returns list of scratch-storage assets
      */
-    serializeAssets () {
+    serializeAssets (): AssetLike[] {
         return this.fonts
             .filter(i => !i.system)
-            .map(i => i.asset);
+            .map(i => i.asset as AssetLike);
     }
 
     /**
-     * @param {unknown} json
-     * @param {JSZip} [zip]
-     * @param {boolean} [keepExisting]
-     * @returns {Promise<void>}
+     * @param json - serialized fonts from project.json
+     * @param zip - optional project zip
+     * @param keepExisting - whether to keep already loaded fonts
      */
-    async deserialize (json, zip, keepExisting) {
+    async deserialize (json: unknown, zip?: unknown, keepExisting?: boolean): Promise<void> {
         if (!keepExisting) {
             this.clear();
         }
@@ -278,16 +319,17 @@ class FontManager extends EventEmitter {
             return;
         }
 
-        const fontPromises = [];
+        const fontPromises: Array<Promise<unknown>> = [];
         for (const font of json) {
             if (!font || typeof font !== 'object') {
                 continue;
             }
 
             try {
-                const system = font.system;
-                const family = font.family;
-                const fallback = font.fallback;
+                const record = font as Record<string, unknown>;
+                const system = record.system;
+                const family = record.family;
+                const fallback = record.fallback;
                 if (
                     typeof system !== 'boolean' ||
                     typeof family !== 'string' ||
@@ -300,7 +342,7 @@ class FontManager extends EventEmitter {
                 if (system) {
                     this.addSystemFont(family, fallback);
                 } else {
-                    const md5ext = font.md5ext;
+                    const md5ext = record.md5ext;
                     if (typeof md5ext !== 'string') {
                         continue;
                     }
@@ -310,7 +352,7 @@ class FontManager extends EventEmitter {
                         zip,
                         this.runtime.storage.AssetType.Font,
                         md5ext
-                    );
+                    ) as AssetLike;
                     fontPromises.push(this.addCustomFont(family, fallback, asset));
                 }
             } catch (e) {

@@ -1,8 +1,52 @@
+/** Initial state captured at the start of a frame. */
+interface InterpolationData {
+    x: number;
+    y: number;
+    direction: number;
+    scale: [number, number];
+    costume: number;
+    ghost: number;
+}
+
+interface Effects {
+    ghost: number;
+    [effect: string]: number;
+}
+
+interface InterpolationTarget {
+    x: number;
+    y: number;
+    drawableID: number;
+    visible: boolean;
+    isStage: boolean;
+    currentCostume: number;
+    effects: Effects;
+    interpolationData: InterpolationData | null;
+    _getRenderedDirectionAndScale (): {direction: number; scale: [number, number]};
+}
+
+interface Drawable {
+    getAABB (): {width: number; height: number};
+}
+
+interface InterpolationRenderer {
+    _allDrawables: Array<Drawable | undefined>;
+    updateDrawablePosition (drawableID: number, position: [number, number]): void;
+    updateDrawableDirectionScale (drawableID: number, direction: number, scale: [number, number]): void;
+    updateDrawableEffect (drawableID: number, effect: string, value: number): void;
+}
+
+/** Runtime surface used by interpolation. */
+export interface InterpolationRuntime {
+    renderer?: InterpolationRenderer | null;
+    targets: InterpolationTarget[];
+}
+
 /**
  * Prepare the targets of a runtime for interpolation.
- * @param {Runtime} runtime The Runtime with targets to prepare for interpolation.
+ * @param runtime The Runtime with targets to prepare for interpolation.
  */
-const setupInitialState = runtime => {
+const setupInitialState = (runtime: InterpolationRuntime): void => {
     const renderer = runtime.renderer;
 
     for (const target of runtime.targets) {
@@ -33,10 +77,10 @@ const setupInitialState = runtime => {
 
 /**
  * Interpolate the position of targets.
- * @param {Runtime} runtime The Runtime with targets to interpolate.
- * @param {number} time Relative time in the frame in [0-1].
+ * @param runtime The Runtime with targets to interpolate.
+ * @param time Relative time in the frame in [0-1].
  */
-const interpolate = (runtime, time) => {
+const interpolate = (runtime: InterpolationRuntime, time: number): void => {
     const renderer = runtime.renderer;
     if (!renderer) {
         return;
@@ -66,7 +110,7 @@ const interpolate = (runtime, time) => {
             const drawable = renderer._allDrawables[drawableID];
             // Large movements are likely intended to be instantaneous.
             // getAABB is less accurate than getBounds, but it's much faster
-            const bounds = drawable.getAABB();
+            const bounds = drawable ? drawable.getAABB() : {width: 0, height: 0};
             const tolerance = Math.min(240, Math.max(50, 1.5 * (bounds.width + bounds.height)));
             const distance = Math.sqrt((absoluteXDistance ** 2) + (absoluteYDistance ** 2));
             if (distance < tolerance) {
@@ -94,7 +138,7 @@ const interpolate = (runtime, time) => {
             // Interpolate direction.
             if (direction !== interpolationData.direction) {
                 // Perfect 90 degree angles should not be interpolated.
-                // eg. the foreground tile clones in https://scratch.mit.edu/projects/60917032/
+                // eg. the foreground tile clones in a project with straight 90 degree rotations.
                 if (direction % 90 !== 0 || interpolationData.direction % 90 !== 0) {
                     const currentRadians = direction * Math.PI / 180;
                     const startingRadians = interpolationData.direction * Math.PI / 180;

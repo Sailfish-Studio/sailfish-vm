@@ -14,18 +14,20 @@
  * SharedArrayBuffer and counting how often it sees each number. Workers can use Atomics instead of setInterval/Timeout
  * to make a high frequency timer.
  *
- * Previous approaches tried to do a `performance.now()` between every block. The end result of that was all you were
- * measuring was "how often does this block run" because the overhead of getting the time was orders of magnitude
- * larger than even slow lines in the typical projec.t
- *
  * This class only implements the tracking part. Implementors that want to collect data are responsible for spinning
  * up their worker with an appropriate frequency.
- *
- * To use SharedArrayBuffer, browsers force the web page to set some headers. The least invasive way to do that is
- * by setting Document-Isolation-Policy: isolate-and-credentialless. COOP/COEP are too invasive for most websites to
- * try opting into, unfortunately, but this new header has minimal downsides for us since we generally won't have any
- * third-party credentials to be sending anyway.
  */
+
+/** A block location record. */
+export interface SamplerLocation {
+    blockId: string;
+    spriteId: string;
+}
+
+/** Minimal runtime surface used by the sampler. */
+interface SamplerRuntime {
+    resetAllCaches (): void;
+}
 
 class Sampler {
     // Reserved values get negative location IDs.
@@ -38,54 +40,49 @@ class Sampler {
     static LEVEL_BASIC = 1;
     static LEVEL_COMMANDS = 2;
 
-    constructor (runtime) {
+    runtime: SamplerRuntime;
+
+    /**
+     * The shared array buffer that store the current block. Stores 1 integer. Created lazily.
+     */
+    pc: Int32Array | null;
+
+    /** General "runtime" vs "renderer" sampling. */
+    enableBasic: boolean;
+
+    /** Per-command sampling. Implies basic. */
+    enableCommands: boolean;
+
+    /** Maps location ID to what it represents. */
+    locations: SamplerLocation[];
+
+    /** Maps sprite ID -> block ID -> location ID. */
+    blockLocations: Map<string, Map<string, number>>;
+
+    constructor (runtime: SamplerRuntime) {
         this.runtime = runtime;
-
-        /**
-         * The shared array buffer that store the current block. Stores 1 integer. Created lazily.
-         * @type {Int32Array|null}
-         * @public
-         */
         this.pc = null;
-
-        /**
-         * General "runtime" vs "renderer" sampling.
-         */
         this.enableBasic = false;
-
-        /**
-         * Per-command sampling. Implies basic.
-         */
         this.enableCommands = false;
-
-        /**
-         * Maps location ID to what it represents.
-         * @type {Array<{blockId: string; spriteId: string;}>}
-         */
         this.locations = [];
-
-        /**
-         * Maps sprite ID -> block ID -> location ID.
-         * @type {Map<string, Map<string, number>>}
-         */
         this.blockLocations = new Map();
     }
 
     /**
      * Only checks sampling-time requirements. It doesn't check that a Worker will have required high-precision
      * wait APIs for doing a reasonable timer, or that performance.now() will be precise enough.
-     * @returns {boolean}
+     * @returns whether the sampler is available in this environment.
      */
-    isAvailable () {
+    isAvailable (): boolean {
         return typeof SharedArrayBuffer === 'function';
     }
 
     /**
      * Change enableness for newly-started scripts.
      * Do not call during a VM step. It must be called between.
-     * @param {number} level See LEVEL_* constants.
+     * @param level See LEVEL_* constants.
      */
-    setEnabled (level) {
+    setEnabled (level: number): void {
         if (level > 0 && !this.isAvailable()) {
             throw new Error('Sampler is not available');
         }
@@ -101,11 +98,11 @@ class Sampler {
     }
 
     /**
-     * @param {string} spriteId ID of the original target (not a clone) that owns the block.
-     * @param {string} blockId
-     * @returns {number} Location ID. Same block always gets the same ID.
+     * @param spriteId ID of the original target (not a clone) that owns the block.
+     * @param blockId - block id.
+     * @returns Location ID. Same block always gets the same ID.
      */
-    blockToLocation (spriteId, blockId) {
+    blockToLocation (spriteId: string, blockId: string): number {
         let spriteLocations = this.blockLocations.get(spriteId);
         if (!spriteLocations) {
             spriteLocations = new Map();
@@ -125,14 +122,15 @@ class Sampler {
     }
 
     /**
-     * @param {number} location
-     * @returns {{blockId: string; spriteId: string;}}
+     * @param location - location id.
+     * @returns the block/sprite pair represented by the location id.
      */
-    locationToBlock (location) {
-        if (location < 0) {
-            throw new Error(`Tried to get block from a reserved location ID`);
+    locationToBlock (location: number): SamplerLocation {
+        const result = this.locations[location];
+        if (location < 0 || !result) {
+            throw new Error('Tried to get block from a reserved location ID');
         }
-        return this.locations[location];
+        return result;
     }
 }
 

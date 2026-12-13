@@ -1,48 +1,43 @@
-/**
- * @typedef {import('./monitor-record')} MonitorRecord
- */
-
-import MonitorRecord from './monitor-record';
+import MonitorRecord from './monitor-record.js';
+import type {JSDelta} from './monitor-record.js';
 
 class MonitorState {
+    map: Map<string, MonitorRecord>;
+    dirty: boolean;
+
     constructor () {
-        /**
-         * @type {Map<string, MonitorRecord>}
-         */
+        /** @type {Map<string, MonitorRecord>} */
         this.map = new Map();
 
-        /**
-         * True if modified.
-         * @type {boolean}
-         */
+        /** True if modified. */
         this.dirty = false;
     }
 
     /**
-     * @param {string} id
-     * @returns {MonitorRecord|null}
+     * @param id - monitor id
+     * @returns the monitor record, if present
      */
-    get (id) {
+    get (id: string): MonitorRecord | undefined {
         return this.map.get(id);
     }
 
     /**
-     * @param {string} id
-     * @returns {boolean}
+     * @param id - monitor id
+     * @returns whether a monitor with this id exists
      */
-    has (id) {
+    has (id: string): boolean {
         return this.map.has(id);
     }
 
     /**
      * Create or update.
-     * @param {string} id
-     * @param {MonitorRecord.JSDelta} delta
+     * @param id - monitor id
+     * @param delta - monitor delta
      */
-    set (id, delta) {
+    set (id: string, delta: JSDelta | MonitorRecord): void {
         if (this.map.has(id)) {
             const oldRecord = this.map.get(id);
-            if (oldRecord.merge(delta)) {
+            if (oldRecord && oldRecord.merge(delta)) {
                 this.dirty = true;
             }
         } else {
@@ -52,9 +47,9 @@ class MonitorState {
     }
 
     /**
-     * @param {string} id
+     * @param id - monitor id
      */
-    delete (id) {
+    delete (id: string): void {
         if (this.map.has(id)) {
             this.map.delete(id);
             this.dirty = true;
@@ -63,12 +58,12 @@ class MonitorState {
 
     /**
      * Removes monitors that do not satisfy callback.
-     * @param {(record: MonitorRecord) => boolean} callback Returns true to keep.
+     * @param callback Returns true to keep.
      */
-    filter (callback) {
+    filter (callback: (record: MonitorRecord) => boolean): void {
         for (const id of Array.from(this.map.keys())) {
             const record = this.map.get(id);
-            if (!callback(record)) {
+            if (record && !callback(record)) {
                 this.map.delete(id);
                 this.dirty = true;
             }
@@ -76,39 +71,39 @@ class MonitorState {
     }
 
     /**
-     * @returns {boolean} true if no monitors
+     * @returns true if no monitors
      */
-    empty () {
+    empty (): boolean {
         return this.map.size === 0;
     }
 
     /**
-     * @returns {number}
+     * @returns number of monitors
      */
-    get size () {
+    get size (): number {
         return this.map.size;
     }
 
     /**
-     * @returns {MonitorRecord[]}
+     * @returns the monitor records
      */
-    values () {
+    values (): MonitorRecord[] {
         return Array.from(this.map.values());
     }
 
     /**
      * For compatibility with immutable.js.
-     * @returns {MonitorRecord[]}
+     * @returns the monitor records
      */
-    valueSeq () {
+    valueSeq (): MonitorRecord[] {
         return this.values();
     }
 
     /**
      * You should not perform write operations on the clone.
-     * @returns {MonitorState}
+     * @returns a shallow clone of this state
      */
-    shallowClone () {
+    shallowClone (): MonitorState {
         const result = new MonitorState();
         result.map = this.map;
         return result;
