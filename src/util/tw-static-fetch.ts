@@ -7,23 +7,23 @@
  * unreliable browser APIs.
  */
 
-import Base64Util from './base64-util';
+import Base64Util from './base64-util.js';
 
 /**
- * @param {string} url
- * @returns {Response|null}
+ * @param url - the URL to try to handle statically
+ * @returns a Response for simple base64 data: URLs, or null
  */
-const staticFetch = url => {
+const staticFetch = (url: string): Response | null => {
     try {
         const simpleDataUrlMatch = url.match(/^data:([/-\w\d]*);base64,/i);
         if (simpleDataUrlMatch) {
-            const contentType = simpleDataUrlMatch[1].toLowerCase();
+            const contentType = (simpleDataUrlMatch[1] as string).toLowerCase();
             const base64 = url.substring(simpleDataUrlMatch[0].length);
             const decoded = Base64Util.base64ToUint8Array(base64);
-            return new Response(decoded, {
+            return new Response(decoded.buffer as ArrayBuffer, {
                 headers: {
                     'content-type': contentType,
-                    'content-length': decoded.byteLength
+                    'content-length': String(decoded.byteLength)
                 }
             });
         }

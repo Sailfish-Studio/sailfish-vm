@@ -1,6 +1,9 @@
-const circularReplacer = () => {
-    const seen = new WeakSet();
-    return (_, value) => {
+/**
+ * @returns a JSON.stringify replacer that replaces circular references with placeholders.
+ */
+const circularReplacer = (): ((key: string, value: unknown) => unknown) => {
+    const seen = new WeakSet<object>();
+    return (_key, value) => {
         if (typeof value === 'object' && value !== null) {
             if (seen.has(value)) {
                 return Array.isArray(value) ? '[...]' : '{...}';
@@ -13,10 +16,10 @@ const circularReplacer = () => {
 
 /**
  * Safely stringify, properly handling circular relations and -0.
- * @param {unknown} input Any value
- * @returns {string} A stringified version of the input.
+ * @param input Any value
+ * @returns A stringified version of the input.
  */
-const safeStringify = input => {
+const safeStringify = (input: unknown): string => {
     if (typeof input === 'object' && input !== null) {
         return JSON.stringify(input, circularReplacer());
     }
@@ -24,7 +27,7 @@ const safeStringify = input => {
     if (Object.is(input, -0)) {
         return '-0';
     }
-    return `${input}`;
+    return `${String(input)}`;
 };
 
 export default safeStringify;

@@ -1,8 +1,7 @@
-import Cast from '../util/cast';
+import Cast from '../util/cast.js';
 
 /**
  * Names used internally for keys used in scratch, also known as "scratch keys".
- * @enum {string}
  */
 const KEY_NAME = {
     SPACE: 'space',
@@ -24,30 +23,39 @@ const KEY_NAME = {
     END: 'end',
     PAGE_UP: 'page up',
     PAGE_DOWN: 'page down'
-};
+} as const;
 
 /**
  * A set of the names of Scratch keys.
- * @type {Set<string>}
  */
-const KEY_NAME_SET = new Set(Object.values(KEY_NAME));
+const KEY_NAME_SET: ReadonlySet<string> = new Set(Object.values(KEY_NAME));
+
+/** Keyboard DOM event data. */
+interface KeyboardEventData {
+    key?: string;
+    isDown: boolean;
+    keyCode?: number;
+}
+
+/** Minimal runtime surface used by the keyboard io device. */
+interface KeyboardRuntime {
+    emit (eventName: string, ...args: unknown[]): void;
+}
 
 class Keyboard {
-    constructor (runtime) {
+    runtime: KeyboardRuntime;
+    lastKeyPressed: string;
+    _keysPressed: string[];
+    _numeralKeyCodesToStringKey: Map<number, string>;
+    _usedKeys: Set<string>;
+
+    constructor (runtime: KeyboardRuntime) {
         /**
          * List of currently pressed scratch keys.
-         * A scratch key is:
-         * A key you can press on a keyboard, excluding modifier keys.
-         * An uppercase string of length one;
-         *     except for special key names for arrow keys and space (e.g. 'left arrow').
-         * Can be a non-english unicode letter like: æ ø ש נ 手 廿.
-         * @type{Array.<string>}
          */
         this._keysPressed = [];
         /**
          * Reference to the owning Runtime.
-         * Can be used, for example, to activate hats.
-         * @type{!Runtime}
          */
         this.runtime = runtime;
         // tw: track last pressed key
@@ -61,11 +69,11 @@ class Keyboard {
 
     /**
      * Convert from a keyboard event key name to a Scratch key name.
-     * @param  {string} keyString the input key string.
-     * @return {string} the corresponding Scratch key, or an empty string.
+     * @param keyString the input key string.
+     * @returns the corresponding Scratch key, or an empty string.
      */
-    _keyStringToScratchKey (keyString) {
-        keyString = Cast.toString(keyString);
+    _keyStringToScratchKey (rawKeyString: unknown): string {
+        const keyString = String(Cast.toString(rawKeyString));
         // Convert space and arrow keys to their Scratch key names.
         switch (keyString) {
         case ' ': return KEY_NAME.SPACE;
@@ -102,10 +110,10 @@ class Keyboard {
 
     /**
      * Convert from a block argument to a Scratch key name.
-     * @param  {string} keyArg the input arg.
-     * @return {string} the corresponding Scratch key.
+     * @param keyArg the input arg.
+     * @returns the corresponding Scratch key.
      */
-    _keyArgToScratchKey (keyArg) {
+    _keyArgToScratchKey (keyArg: unknown): string {
         // If a number was dropped in, try to convert from ASCII to Scratch key.
         if (typeof keyArg === 'number') {
             // Check for the ASCII range containing numbers, some punctuation,
@@ -122,42 +130,42 @@ class Keyboard {
             }
         }
 
-        keyArg = Cast.toString(keyArg);
+        let keyString = String(Cast.toString(keyArg));
 
         // If the arg matches a special key name, return it.
         // No special keys have a name that is only 1 character long, so we can avoid the lookup
         // entirely in the most common case.
-        if (keyArg.length > 1 && KEY_NAME_SET.has(keyArg)) {
-            return keyArg;
+        if (keyString.length > 1 && KEY_NAME_SET.has(keyString)) {
+            return keyString;
         }
 
         // Use only the first character.
-        if (keyArg.length > 1) {
-            keyArg = keyArg[0];
+        if (keyString.length > 1) {
+            keyString = keyString[0] as string;
         }
 
         // Check for the space character.
-        if (keyArg === ' ') {
+        if (keyString === ' ') {
             return KEY_NAME.SPACE;
         }
         // tw: support Scratch 2 hacked blocks
         // There are more hacked blocks but most of them get mangled by Scratch 2 -> Scratch 3 conversion
-        if (keyArg === '\r') {
+        if (keyString === '\r') {
             // this probably belongs upstream
             return KEY_NAME.ENTER;
         }
-        if (keyArg === '\u001b') {
+        if (keyString === '\u001b') {
             return KEY_NAME.ESCAPE;
         }
 
-        return keyArg.toUpperCase();
+        return keyString.toUpperCase();
     }
 
     /**
      * Keyboard DOM event handler.
-     * @param  {object} data Data from DOM event.
+     * @param data Data from DOM event.
      */
-    postData (data) {
+    postData (data: KeyboardEventData): void {
         if (!data.key) return;
         // tw: convert single letter keys to uppercase because of changes in _keyStringToScratchKey
         const scratchKeyCased = this._keyStringToScratchKey(data.key);
@@ -178,9 +186,9 @@ class Keyboard {
         }
         // Fix for https://github.com/LLK/scratch-vm/issues/2271
         if (Object.prototype.hasOwnProperty.call(data, 'keyCode')) {
-            const keyCode = data.keyCode;
+            const keyCode = data.keyCode as number;
             if (this._numeralKeyCodesToStringKey.has(keyCode)) {
-                const lastKeyOfSameCode = this._numeralKeyCodesToStringKey.get(keyCode);
+                const lastKeyOfSameCode = this._numeralKeyCodesToStringKey.get(keyCode) as string;
                 if (lastKeyOfSameCode !== scratchKey) {
                     const indexToUnpress = this._keysPressed.indexOf(lastKeyOfSameCode);
                     if (indexToUnpress !== -1) {
@@ -194,10 +202,10 @@ class Keyboard {
 
     /**
      * Get key down state for a specified key.
-     * @param  {Any} keyArg key argument.
-     * @return {boolean} Is the specified key down?
+     * @param keyArg key argument.
+     * @returns Is the specified key down?
      */
-    getKeyIsDown (keyArg) {
+    getKeyIsDown (keyArg: unknown): boolean {
         if (keyArg === 'any') {
             return this._keysPressed.length > 0;
         }
@@ -207,15 +215,15 @@ class Keyboard {
     }
 
     // tw: expose last pressed key
-    getLastKeyPressed () {
+    getLastKeyPressed (): string {
         return this.lastKeyPressed;
     }
 
     /**
-     * @param {string} scratchKey Scratch key
-     * @returns {boolean} true if the project has used this key
+     * @param scratchKey Scratch key
+     * @returns true if the project has used this key
      */
-    hasUsedKey (scratchKey) {
+    hasUsedKey (scratchKey: string): boolean {
         return this._usedKeys.has(scratchKey);
     }
 }

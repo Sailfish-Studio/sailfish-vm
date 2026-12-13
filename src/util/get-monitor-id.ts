@@ -1,18 +1,23 @@
+/** A monitor block field. */
+interface MonitorField {
+    value: unknown;
+}
+
 /**
  * Returns a string representing a unique id for a monitored block
  * where a single reporter block can have more than one monitor
  * (and therefore more than one monitor block) associated
  * with it (e.g. when reporter blocks have inputs).
- * @param {string} baseId The base id to use for the different monitor blocks
- * @param {object} fields The monitor block's fields object.
+ * @param id The base id to use for the different monitor blocks
+ * @param fields The monitor block's fields object.
  */
 // TODO this function should eventually be the single place where all monitor
 // IDs are obtained given an opcode for the reporter block and the list of
 // selected parameters.
-const getMonitorIdForBlockWithArgs = function (id, fields) {
+const getMonitorIdForBlockWithArgs = function (id: string, fields: Record<string, MonitorField>): string {
     let fieldString = '';
     for (const fieldKey in fields) {
-        let fieldValue = fields[fieldKey].value;
+        let fieldValue = String((fields[fieldKey] as MonitorField).value);
         if (fieldKey === 'CURRENTMENU') {
             // The 'sensing_current' block has field values in all caps.
             // However, when importing from scratch 2.0, these

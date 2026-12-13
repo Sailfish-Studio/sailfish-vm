@@ -1,17 +1,42 @@
-import JSONRPC from '../util/jsonrpc';
+import JSONRPC from '../util/jsonrpc.js';
+import type {ScratchLinkSocket, PeripheralRuntime} from './scratch-link-types.js';
+
+interface BLEParams {
+    peripheralId?: number | string;
+    serviceId?: number | string;
+    characteristicId?: number | string;
+    message?: unknown;
+    [key: string]: unknown;
+}
 
 class BLE extends JSONRPC {
+    _socket: ScratchLinkSocket;
+    _availablePeripherals: Record<string, unknown>;
+    _connectCallback: () => void;
+    _connected: boolean;
+    _characteristicDidChangeCallback: ((message: unknown) => void) | null;
+    _resetCallback: (() => void) | null;
+    _discoverTimeoutID: number | null;
+    _extensionId: string;
+    _peripheralOptions: object;
+    _runtime: PeripheralRuntime;
 
     /**
-     * A BLE peripheral socket object.  It handles connecting, over web sockets, to
+     * A BLE peripheral socket object. It handles connecting, over web sockets, to
      * BLE peripherals, and reading and writing data to them.
-     * @param {Runtime} runtime - the Runtime for sending/receiving GUI update events.
-     * @param {string} extensionId - the id of the extension using this socket.
-     * @param {object} peripheralOptions - the list of options for peripheral discovery.
-     * @param {object} connectCallback - a callback for connection.
-     * @param {object} resetCallback - a callback for resetting extension state.
+     * @param runtime - the Runtime for sending/receiving GUI update events.
+     * @param extensionId - the id of the extension using this socket.
+     * @param peripheralOptions - the list of options for peripheral discovery.
+     * @param connectCallback - a callback for connection.
+     * @param resetCallback - a callback for resetting extension state.
      */
-    constructor (runtime, extensionId, peripheralOptions, connectCallback, resetCallback = null) {
+    constructor (
+        runtime: PeripheralRuntime,
+        extensionId: string,
+        peripheralOptions: object,
+        connectCallback: () => void,
+        resetCallback: (() => void) | null = null
+    ) {
         super();
 
         this._socket = runtime.getScratchLinkSocket('BLE');
@@ -39,14 +64,14 @@ class BLE extends JSONRPC {
      * Request connection to the peripheral.
      * If the web socket is not yet open, request when the socket promise resolves.
      */
-    requestPeripheral () {
+    requestPeripheral (): void {
         this._availablePeripherals = {};
         if (this._discoverTimeoutID) {
             window.clearTimeout(this._discoverTimeoutID);
         }
         this._discoverTimeoutID = window.setTimeout(this._handleDiscoverTimeout.bind(this), 15000);
         this.sendRemoteRequest('discover', this._peripheralOptions)
-            .catch(e => {
+            .catch((e: unknown) => {
                 this._handleRequestError(e);
             });
     }
@@ -54,16 +79,16 @@ class BLE extends JSONRPC {
     /**
      * Try connecting to the input peripheral id, and then call the connect
      * callback if connection is successful.
-     * @param {number} id - the id of the peripheral to connect to
+     * @param id - the id of the peripheral to connect to
      */
-    connectPeripheral (id) {
+    connectPeripheral (id: number | string): void {
         this.sendRemoteRequest('connect', {peripheralId: id})
             .then(() => {
                 this._connected = true;
                 this._runtime.emit(this._runtime.constructor.PERIPHERAL_CONNECTED);
                 this._connectCallback();
             })
-            .catch(e => {
+            .catch((e: unknown) => {
                 this._handleRequestError(e);
             });
     }
@@ -71,7 +96,7 @@ class BLE extends JSONRPC {
     /**
      * Close the websocket.
      */
-    disconnect () {
+    disconnect (): void {
         if (this._connected) {
             this._connected = false;
         }
@@ -89,41 +114,50 @@ class BLE extends JSONRPC {
     }
 
     /**
-     * @return {bool} whether the peripheral is connected.
+     * @returns whether the peripheral is connected.
      */
-    isConnected () {
+    isConnected (): boolean {
         return this._connected;
     }
 
     /**
      * Start receiving notifications from the specified ble service.
-     * @param {number} serviceId - the ble service to read.
-     * @param {number} characteristicId - the ble characteristic to get notifications from.
-     * @param {object} onCharacteristicChanged - callback for characteristic change notifications.
-     * @return {Promise} - a promise from the remote startNotifications request.
+     * @param serviceId - the ble service to read.
+     * @param characteristicId - the ble characteristic to get notifications from.
+     * @param onCharacteristicChanged - callback for characteristic change notifications.
+     * @returns a promise from the remote startNotifications request.
      */
-    startNotifications (serviceId, characteristicId, onCharacteristicChanged = null) {
-        const params = {
+    startNotifications (
+        serviceId: number | string,
+        characteristicId: number | string,
+        onCharacteristicChanged: ((message: unknown) => void) | null = null
+    ): Promise<unknown> {
+        const params: BLEParams = {
             serviceId,
             characteristicId
         };
         this._characteristicDidChangeCallback = onCharacteristicChanged;
         return this.sendRemoteRequest('startNotifications', params)
-            .catch(e => {
+            .catch((e: unknown) => {
                 this.handleDisconnectError(e);
             });
     }
 
     /**
      * Read from the specified ble service.
-     * @param {number} serviceId - the ble service to read.
-     * @param {number} characteristicId - the ble characteristic to read.
-     * @param {boolean} optStartNotifications - whether to start receiving characteristic change notifications.
-     * @param {object} onCharacteristicChanged - callback for characteristic change notifications.
-     * @return {Promise} - a promise from the remote read request.
+     * @param serviceId - the ble service to read.
+     * @param characteristicId - the ble characteristic to read.
+     * @param optStartNotifications - whether to start receiving characteristic change notifications.
+     * @param onCharacteristicChanged - callback for characteristic change notifications.
+     * @returns a promise from the remote read request.
      */
-    read (serviceId, characteristicId, optStartNotifications = false, onCharacteristicChanged = null) {
-        const params = {
+    read (
+        serviceId: number | string,
+        characteristicId: number | string,
+        optStartNotifications = false,
+        onCharacteristicChanged: ((message: unknown) => void) | null = null
+    ): Promise<unknown> {
+        const params: BLEParams & {startNotifications?: boolean} = {
             serviceId,
             characteristicId
         };
@@ -134,22 +168,32 @@ class BLE extends JSONRPC {
             this._characteristicDidChangeCallback = onCharacteristicChanged;
         }
         return this.sendRemoteRequest('read', params)
-            .catch(e => {
+            .catch((e: unknown) => {
                 this.handleDisconnectError(e);
             });
     }
 
     /**
      * Write data to the specified ble service.
-     * @param {number} serviceId - the ble service to write.
-     * @param {number} characteristicId - the ble characteristic to write.
-     * @param {string} message - the message to send.
-     * @param {string} encoding - the message encoding type.
-     * @param {boolean} withResponse - if true, resolve after peripheral's response.
-     * @return {Promise} - a promise from the remote send request.
+     * @param serviceId - the ble service to write.
+     * @param characteristicId - the ble characteristic to write.
+     * @param message - the message to send.
+     * @param encoding - the message encoding type.
+     * @param withResponse - if true, resolve after peripheral's response.
+     * @returns a promise from the remote send request.
      */
-    write (serviceId, characteristicId, message, encoding = null, withResponse = null) {
-        const params = {serviceId, characteristicId, message};
+    write (
+        serviceId: number | string,
+        characteristicId: number | string,
+        message: unknown,
+        encoding: string | null = null,
+        withResponse: boolean | null = null
+    ): Promise<unknown> {
+        const params: BLEParams & {encoding?: string; withResponse?: boolean} = {
+            serviceId,
+            characteristicId,
+            message
+        };
         if (encoding) {
             params.encoding = encoding;
         }
@@ -157,21 +201,22 @@ class BLE extends JSONRPC {
             params.withResponse = withResponse;
         }
         return this.sendRemoteRequest('write', params)
-            .catch(e => {
+            .catch((e: unknown) => {
                 this.handleDisconnectError(e);
             });
     }
 
     /**
      * Handle a received call from the socket.
-     * @param {string} method - a received method label.
-     * @param {object} params - a received list of parameters.
-     * @return {object} - optional return value.
+     * @param method - a received method label.
+     * @param params - a received list of parameters.
+     * @returns optional return value.
      */
-    didReceiveCall (method, params) {
+    override didReceiveCall (method: string, params: object): unknown {
+        const p = params as BLEParams;
         switch (method) {
         case 'didDiscoverPeripheral':
-            this._availablePeripherals[params.peripheralId] = params;
+            this._availablePeripherals[String(p.peripheralId)] = p;
             this._runtime.emit(
                 this._runtime.constructor.PERIPHERAL_LIST_UPDATE,
                 this._availablePeripherals
@@ -181,7 +226,7 @@ class BLE extends JSONRPC {
             }
             break;
         case 'userDidPickPeripheral':
-            this._availablePeripherals[params.peripheralId] = params;
+            this._availablePeripherals[String(p.peripheralId)] = p;
             this._runtime.emit(
                 this._runtime.constructor.USER_PICKED_PERIPHERAL,
                 this._availablePeripherals
@@ -200,7 +245,7 @@ class BLE extends JSONRPC {
             break;
         case 'characteristicDidChange':
             if (this._characteristicDidChangeCallback) {
-                this._characteristicDidChangeCallback(params.message);
+                this._characteristicDidChangeCallback(p.message);
             }
             break;
         case 'ping':
@@ -218,10 +263,9 @@ class BLE extends JSONRPC {
      *
      * Disconnect the socket, and if the extension using this socket has a
      * reset callback, call it. Finally, emit an error to the runtime.
+     * @param _e - the error
      */
-    handleDisconnectError (/* e */) {
-        // log.error(`BLE error: ${JSON.stringify(e)}`);
-
+    handleDisconnectError (_e?: unknown): void {
         if (!this._connected) return;
 
         this.disconnect();
@@ -231,21 +275,22 @@ class BLE extends JSONRPC {
         }
 
         this._runtime.emit(this._runtime.constructor.PERIPHERAL_CONNECTION_LOST_ERROR, {
-            message: `Scratch lost connection to`,
+            message: `Sailfish Studio lost connection to`,
             extensionId: this._extensionId
         });
     }
 
-    _handleRequestError (/* e */) {
-        // log.error(`BLE error: ${JSON.stringify(e)}`);
-
+    /**
+     * @param _e - the error
+     */
+    _handleRequestError (_e?: unknown): void {
         this._runtime.emit(this._runtime.constructor.PERIPHERAL_REQUEST_ERROR, {
-            message: `Scratch lost connection to`,
+            message: `Sailfish Studio lost connection to`,
             extensionId: this._extensionId
         });
     }
 
-    _handleDiscoverTimeout () {
+    _handleDiscoverTimeout (): void {
         if (this._discoverTimeoutID) {
             window.clearTimeout(this._discoverTimeoutID);
         }

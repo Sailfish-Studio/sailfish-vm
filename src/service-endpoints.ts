@@ -13,3 +13,9 @@ const pick = (key: string, fallback: string): string => env[key] || fallback;
 export const ORG_GITHUB_URL = 'https://github.com/Sailfish-Studio';
 export const WEBSITE = pick('VITE_SAILFISH_WEBSITE', ORG_GITHUB_URL);
 export const EXTENSIONS_ORIGIN = pick('VITE_SAILFISH_EXTENSIONS_ORIGIN', 'https://extensions.turbowarp.org');
+
+// Scratch Link 设备管理服务的 WebSocket 地址（BLE/BT 硬件扩展使用）。
+export const DEVICE_MANAGER_WS_ORIGIN = pick(
+    'VITE_SAILFISH_DEVICE_MANAGER_WS_ORIGIN',
+    'wss://device-manager.sailfish.studio'
+);

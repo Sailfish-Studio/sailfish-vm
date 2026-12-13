@@ -1,9 +1,51 @@
-import MathUtil from '../util/math-util';
+import MathUtil from '../util/math-util.js';
 
-const roundToThreeDecimals = number => Math.round(number * 1000) / 1000;
+/** Mouse DOM event data. */
+interface MouseEventData {
+    x?: number;
+    y?: number;
+    canvasWidth: number;
+    canvasHeight: number;
+    isDown?: boolean;
+    button?: number;
+    wasDragged?: boolean;
+}
+
+/** Minimal target surface used by the mouse io device. */
+interface MouseTarget {
+    drawableID?: number;
+    draggable?: boolean;
+}
+
+/** Minimal renderer surface used by the mouse io device. */
+interface MouseRenderer {
+    pick (x: number, y: number): number | null;
+}
+
+/** Minimal runtime surface used by the mouse io device. */
+interface MouseRuntime {
+    renderer?: MouseRenderer | null;
+    targets: MouseTarget[];
+    stageWidth: number;
+    stageHeight: number;
+    runtimeOptions: {miscLimits?: boolean};
+    startHats (opcode: string, matchFields: object | null, target: MouseTarget): unknown;
+    getTargetForStage (): MouseTarget | null;
+}
+
+const roundToThreeDecimals = (number: number): number => Math.round(number * 1000) / 1000;
 
 class Mouse {
-    constructor (runtime) {
+    runtime: MouseRuntime;
+    _clientX: number;
+    _clientY: number;
+    _scratchX: number;
+    _scratchY: number;
+    _buttons: Set<number>;
+    usesRightClickDown: boolean;
+    _isDown: boolean;
+
+    constructor (runtime: MouseRuntime) {
         this._clientX = 0;
         this._clientY = 0;
         this._scratchX = 0;
@@ -13,18 +55,15 @@ class Mouse {
         this._isDown = false;
         /**
          * Reference to the owning Runtime.
-         * Can be used, for example, to activate hats.
-         * @type{!Runtime}
          */
         this.runtime = runtime;
     }
 
     /**
      * Activate "event_whenthisspriteclicked" hats.
-     * @param  {Target} target to trigger hats on.
-     * @private
+     * @param target target to trigger hats on.
      */
-    _activateClickHats (target) {
+    _activateClickHats (target: MouseTarget): void {
         // Activate both "this sprite clicked" and "stage clicked"
         // They were separated into two opcodes for labeling,
         // but should act the same way.
@@ -38,16 +77,15 @@ class Mouse {
 
     /**
      * Find a target by XY location
-     * @param  {number} x X position to be sent to the renderer.
-     * @param  {number} y Y position to be sent to the renderer.
-     * @return {Target} the target at that location
-     * @private
+     * @param x X position to be sent to the renderer.
+     * @param y Y position to be sent to the renderer.
+     * @returns the target at that location
      */
-    _pickTarget (x, y) {
+    _pickTarget (x: number, y: number): MouseTarget | null {
         if (this.runtime.renderer) {
             const drawableID = this.runtime.renderer.pick(x, y);
             for (let i = 0; i < this.runtime.targets.length; i++) {
-                const target = this.runtime.targets[i];
+                const target = this.runtime.targets[i] as MouseTarget;
                 if (Object.prototype.hasOwnProperty.call(target, 'drawableID') &&
                     target.drawableID === drawableID) {
                     return target;
@@ -60,9 +98,9 @@ class Mouse {
 
     /**
      * Mouse DOM event handler.
-     * @param  {object} data Data from DOM event.
+     * @param data Data from DOM event.
      */
-    postData (data) {
+    postData (data: MouseEventData): void {
         if (typeof data.x === 'number') {
             this._clientX = data.x;
             this._scratchX = MathUtil.clamp(
@@ -98,11 +136,13 @@ class Mouse {
             if (data.wasDragged) return;
 
             // Do not activate click hats for clicks outside canvas bounds
-            if (!(data.x > 0 && data.x < data.canvasWidth &&
-                data.y > 0 && data.y < data.canvasHeight)) return;
+            const x = data.x ?? 0;
+            const y = data.y ?? 0;
+            if (!(x > 0 && x < data.canvasWidth &&
+                y > 0 && y < data.canvasHeight)) return;
 
             // target will not exist if project is still loading
-            const target = this._pickTarget(data.x, data.y);
+            const target = this._pickTarget(x, y);
             if (target) {
                 const isNewMouseDown = !previousDownState && this._isDown;
                 const isNewMouseUp = previousDownState && !this._isDown;
@@ -120,25 +160,25 @@ class Mouse {
 
     /**
      * Get the X position of the mouse in client coordinates.
-     * @return {number} Non-clamped X position of the mouse cursor.
+     * @returns Non-clamped X position of the mouse cursor.
      */
-    getClientX () {
+    getClientX (): number {
         return this._clientX;
     }
 
     /**
      * Get the Y position of the mouse in client coordinates.
-     * @return {number} Non-clamped Y position of the mouse cursor.
+     * @returns Non-clamped Y position of the mouse cursor.
      */
-    getClientY () {
+    getClientY (): number {
         return this._clientY;
     }
 
     /**
      * Get the X position of the mouse in scratch coordinates.
-     * @return {number} Clamped and integer rounded X position of the mouse cursor.
+     * @returns Clamped and integer rounded X position of the mouse cursor.
      */
-    getScratchX () {
+    getScratchX (): number {
         if (this.runtime.runtimeOptions.miscLimits) {
             return Math.round(this._scratchX);
         }
@@ -147,9 +187,9 @@ class Mouse {
 
     /**
      * Get the Y position of the mouse in scratch coordinates.
-     * @return {number} Clamped and integer rounded Y position of the mouse cursor.
+     * @returns Clamped and integer rounded Y position of the mouse cursor.
      */
-    getScratchY () {
+    getScratchY (): number {
         if (this.runtime.runtimeOptions.miscLimits) {
             return Math.round(this._scratchY);
         }
@@ -158,18 +198,18 @@ class Mouse {
 
     /**
      * Get the down state of the mouse.
-     * @return {boolean} Is the mouse down?
+     * @returns Is the mouse down?
      */
-    getIsDown () {
+    getIsDown (): boolean {
         return this._isDown;
     }
 
     /**
      * tw: Get the down state of a specific button of the mouse.
-     * @param {number} button The ID of the button. 0 = left, 1 = middle, 2 = right
-     * @return {boolean} Is the mouse button down?
+     * @param button The ID of the button. 0 = left, 1 = middle, 2 = right
+     * @returns Is the mouse button down?
      */
-    getButtonIsDown (button) {
+    getButtonIsDown (button: number): boolean {
         if (button === 2) {
             this.usesRightClickDown = true;
         }

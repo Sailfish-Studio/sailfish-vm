@@ -1,97 +1,125 @@
-import StageLayering from '../engine/stage-layering';
+import StageLayering from '../engine/stage-layering.js';
+
+/** Frame request descriptor accepted by video providers. */
+export interface VideoFrameInfo {
+    dimensions?: number[];
+    mirror?: boolean;
+    format?: string;
+    cacheTimeout?: number;
+}
+
+/** A video provider (camera implementation). */
+export interface VideoProvider {
+    enableVideo (): Promise<unknown>;
+    disableVideo (): void;
+    getFrame (info: {
+        dimensions: number[];
+        mirror: boolean;
+        format: string;
+        cacheTimeout: number;
+    }): ArrayBuffer | HTMLCanvasElement | string | null;
+    videoReady?: boolean;
+}
+
+/** Minimal renderer surface used by the video io device. */
+interface VideoRenderer {
+    createBitmapSkin (imageData: ImageData, scale: number): number;
+    createDrawable (layer: string): number;
+    updateDrawableSkinId (drawable: number, skinId: number): void;
+    updateDrawableEffect (drawable: number, effect: string, value: number): void;
+    updateDrawableVisible (drawable: number, visible: boolean): void;
+    updateBitmapSkin (skinId: number, imageData: ImageData | ArrayBuffer | string | HTMLCanvasElement, scale: number): void;
+    markSkinAsPrivate?: (skinId: number) => void;
+    markDrawableAsNoninteractive?: (drawable: number) => void;
+}
+
+/** Minimal runtime surface used by the video io device. */
+interface VideoRuntime {
+    renderer?: VideoRenderer | null;
+    currentStepTime: number;
+    requestRedraw (): void;
+}
 
 class Video {
-    constructor (runtime) {
+    runtime: VideoRuntime;
+    provider: VideoProvider | null;
+    mirror: boolean;
+    _frameCacheTimeout: number;
+    _skinId: number;
+    _drawable: number;
+    _ghost: number;
+    _forceTransparentPreview: boolean;
+    _renderPreviewFrame: (() => void) | null;
+    _renderPreviewTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    constructor (runtime: VideoRuntime) {
         this.runtime = runtime;
-
-        /**
-         * @typedef VideoProvider
-         * @property {Function} enableVideo - Requests camera access from the user, and upon success,
-         * enables the video feed
-         * @property {Function} disableVideo - Turns off the video feed
-         * @property {Function} getFrame - Return frame data from the video feed in
-         * specified dimensions, format, and mirroring.
-         */
+        this.mirror = false;
+        this._frameCacheTimeout = 16;
         this.provider = null;
-
         /**
-         * Id representing a Scratch Renderer skin the video is rendered to for
-         * previewing.
-         * @type {number}
+         * Id representing a Scratch Renderer skin the video is rendered to for previewing.
          */
         this._skinId = -1;
-
         /**
-         * Id for a drawable using the video's skin that will render as a video
-         * preview.
-         * @type {Drawable}
+         * Id for a drawable using the video's skin that will render as a video preview.
          */
         this._drawable = -1;
-
         /**
          * Store the last state of the video transparency ghost effect
-         * @type {number}
          */
         this._ghost = 0;
-
         /**
          * Store a flag that allows the preview to be forced transparent.
-         * @type {number}
          */
         this._forceTransparentPreview = false;
+        this._renderPreviewFrame = null;
     }
 
-    static get FORMAT_IMAGE_DATA () {
+    static get FORMAT_IMAGE_DATA (): string {
         return 'image-data';
     }
 
-    static get FORMAT_CANVAS () {
+    static get FORMAT_CANVAS (): string {
         return 'canvas';
     }
 
     /**
-     * Dimensions the video stream is analyzed at after its rendered to the
-     * sample canvas.
-     * @type {Array.<number>}
+     * Dimensions the video stream is analyzed at after its rendered to the sample canvas.
      */
-    static get DIMENSIONS () {
+    static get DIMENSIONS (): number[] {
         return [480, 360];
     }
 
     /**
      * Order preview drawable is inserted at in the renderer.
-     * @type {number}
      */
-    static get ORDER () {
+    static get ORDER (): number {
         return 1;
     }
 
     /**
      * Set a video provider for this device. A default implementation of
-     * a video provider can be found in scratch-gui/src/lib/video/video-provider
-     * @param {VideoProvider} provider - Video provider to use
+     * a video provider can be found in the GUI's video-provider module.
+     * @param provider - Video provider to use
      */
-    setProvider (provider) {
+    setProvider (provider: VideoProvider): void {
         this.provider = provider;
     }
 
     /**
-     * Request video be enabled.  Sets up video, creates video skin and enables preview.
-     *
-     * ioDevices.video.requestVideo()
-     *
-     * @return {Promise.<Video>} resolves a promise to this IO device when video is ready.
+     * Request video be enabled. Sets up video, creates video skin and enables preview.
+     * @returns resolves a promise to this IO device when video is ready.
      */
-    enableVideo () {
+    enableVideo (): Promise<unknown> | null {
         if (!this.provider) return null;
         return this.provider.enableVideo().then(() => this._setupPreview());
     }
 
     /**
      * Disable video stream (turn video off)
-     * @return {void}
      */
-    disableVideo () {
+    disableVideo (): null | void {
         this._disablePreview();
         if (!this.provider) return null;
         this.provider.disableVideo();
@@ -99,35 +127,27 @@ class Video {
 
     /**
      * Return frame data from the video feed in a specified dimensions, format, and mirroring.
-     *
-     * @param {object} frameInfo A descriptor of the frame you would like to receive.
-     * @param {Array.<number>} frameInfo.dimensions [width, height] array of numbers.  Defaults to [480,360]
-     * @param {boolean} frameInfo.mirror If you specificly want a mirror/non-mirror frame, defaults to the global
-     *                                   mirror state (ioDevices.video.mirror)
-     * @param {string} frameInfo.format Requested video format, available formats are 'image-data' and 'canvas'.
-     * @param {number} frameInfo.cacheTimeout Will reuse previous image data if the time since capture is less than
-     *                                        the cacheTimeout.  Defaults to 16ms.
-     *
-     * @return {ArrayBuffer|Canvas|string|null} Frame data in requested format, null when errors.
+     * @param frameInfo A descriptor of the frame you would like to receive.
+     * @returns Frame data in requested format, null when errors.
      */
     getFrame ({
         dimensions = Video.DIMENSIONS,
         mirror = this.mirror,
         format = Video.FORMAT_IMAGE_DATA,
         cacheTimeout = this._frameCacheTimeout
-    }) {
+    }: VideoFrameInfo): ArrayBuffer | HTMLCanvasElement | string | null {
         if (this.provider) return this.provider.getFrame({dimensions, mirror, format, cacheTimeout});
         return null;
     }
 
     /**
      * Set the preview ghost effect
-     * @param {number} ghost from 0 (visible) to 100 (invisible) - ghost effect
+     * @param ghost from 0 (visible) to 100 (invisible) - ghost effect
      */
-    setPreviewGhost (ghost) {
+    setPreviewGhost (ghost: number): void {
         this._ghost = ghost;
         // Confirm that the default value has been changed to a valid id for the drawable
-        if (this._drawable !== -1) {
+        if (this._drawable !== -1 && this.runtime.renderer) {
             this.runtime.renderer.updateDrawableEffect(
                 this._drawable,
                 'ghost',
@@ -136,24 +156,23 @@ class Video {
         }
     }
 
-    _disablePreview () {
-        if (this._skinId !== -1) {
-            this.runtime.renderer.updateBitmapSkin(this._skinId, new ImageData(...Video.DIMENSIONS), 1);
+    _disablePreview (): void {
+        if (this._skinId !== -1 && this.runtime.renderer) {
+            this.runtime.renderer.updateBitmapSkin(this._skinId, new ImageData(...Video.DIMENSIONS as [number, number]), 1);
             this.runtime.renderer.updateDrawableVisible(this._drawable, false);
         }
         this._renderPreviewFrame = null;
     }
 
-    _setupPreview () {
+    _setupPreview (): void {
         const {renderer} = this.runtime;
         if (!renderer) return;
 
         if (this._skinId === -1 && this._drawable === -1) {
-            this._skinId = renderer.createBitmapSkin(new ImageData(...Video.DIMENSIONS), 1);
+            this._skinId = renderer.createBitmapSkin(new ImageData(...Video.DIMENSIONS as [number, number]), 1);
             this._drawable = renderer.createDrawable(StageLayering.VIDEO_LAYER);
             renderer.updateDrawableSkinId(this._drawable, this._skinId);
             // TW: Video probably contains the user's face. This is private information.
-            // This API won't exist if we're using a vanilla scratch-render
             if (renderer.markSkinAsPrivate) {
                 renderer.markSkinAsPrivate(this._skinId);
             }
@@ -181,7 +200,7 @@ class Video {
                 });
 
                 if (!imageData) {
-                    renderer.updateBitmapSkin(this._skinId, new ImageData(...Video.DIMENSIONS), 1);
+                    renderer.updateBitmapSkin(this._skinId, new ImageData(...Video.DIMENSIONS as [number, number]), 1);
                     return;
                 }
 
@@ -193,8 +212,8 @@ class Video {
         }
     }
 
-    get videoReady () {
-        if (this.provider) return this.provider.videoReady;
+    get videoReady (): boolean {
+        if (this.provider) return Boolean(this.provider.videoReady);
         return false;
     }
 
@@ -202,10 +221,9 @@ class Video {
      * Method implemented by all IO devices to allow external changes.
      * The only change available externally is hiding the preview, used e.g. to
      * prevent drawing the preview into project thumbnails.
-     * @param {object} - data passed to this IO device.
-     * @property {boolean} forceTransparentPreview - whether the preview should be forced transparent.
+     * @param data passed to this IO device.
      */
-    postData ({forceTransparentPreview}) {
+    postData ({forceTransparentPreview}: {forceTransparentPreview: boolean}): void {
         this._forceTransparentPreview = forceTransparentPreview;
         // Setting the ghost to the current value will pick up the forceTransparentPreview
         // flag and override the current ghost. The complexity is to prevent blocks
@@ -213,6 +231,5 @@ class Video {
         this.setPreviewGhost(this._ghost);
     }
 }
-
 
 export default Video;

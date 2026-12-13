@@ -1,18 +1,45 @@
-import JSONRPC from '../util/jsonrpc';
+import JSONRPC from '../util/jsonrpc.js';
+import type {ScratchLinkSocket} from './scratch-link-types.js';
+import type {PeripheralRuntime} from './scratch-link-types.js';
+
+interface BTParams {
+    peripheralId?: number | string;
+    pin?: string;
+    message?: unknown;
+    [key: string]: unknown;
+}
 
 class BT extends JSONRPC {
+    _socket: ScratchLinkSocket;
+    _availablePeripherals: Record<string, unknown>;
+    _connectCallback: () => void;
+    _connected: boolean;
+    _characteristicDidChangeCallback: ((message: unknown) => void) | null;
+    _resetCallback: (() => void) | null;
+    _discoverTimeoutID: number | null;
+    _extensionId: string;
+    _peripheralOptions: object;
+    _messageCallback: (params: unknown) => void;
+    _runtime: PeripheralRuntime;
 
     /**
-     * A BT peripheral socket object.  It handles connecting, over web sockets, to
+     * A BT peripheral socket object. It handles connecting, over web sockets, to
      * BT peripherals, and reading and writing data to them.
-     * @param {Runtime} runtime - the Runtime for sending/receiving GUI update events.
-     * @param {string} extensionId - the id of the extension using this socket.
-     * @param {object} peripheralOptions - the list of options for peripheral discovery.
-     * @param {object} connectCallback - a callback for connection.
-     * @param {object} resetCallback - a callback for resetting extension state.
-     * @param {object} messageCallback - a callback for message sending.
+     * @param runtime - the Runtime for sending/receiving GUI update events.
+     * @param extensionId - the id of the extension using this socket.
+     * @param peripheralOptions - the list of options for peripheral discovery.
+     * @param connectCallback - a callback for connection.
+     * @param resetCallback - a callback for resetting extension state.
+     * @param messageCallback - a callback for message sending.
      */
-    constructor (runtime, extensionId, peripheralOptions, connectCallback, resetCallback = null, messageCallback) {
+    constructor (
+        runtime: PeripheralRuntime,
+        extensionId: string,
+        peripheralOptions: object,
+        connectCallback: () => void,
+        resetCallback: (() => void) | null = null,
+        messageCallback: (params: unknown) => void = () => {}
+    ) {
         super();
 
         this._socket = runtime.getScratchLinkSocket('BT');
@@ -41,7 +68,7 @@ class BT extends JSONRPC {
      * Request connection to the peripheral.
      * If the web socket is not yet open, request when the socket promise resolves.
      */
-    requestPeripheral () {
+    requestPeripheral (): void {
         this._availablePeripherals = {};
         if (this._discoverTimeoutID) {
             window.clearTimeout(this._discoverTimeoutID);
@@ -49,18 +76,18 @@ class BT extends JSONRPC {
         this._discoverTimeoutID = window.setTimeout(this._handleDiscoverTimeout.bind(this), 15000);
         this.sendRemoteRequest('discover', this._peripheralOptions)
             .catch(
-                e => this._handleRequestError(e)
+                (e: unknown) => this._handleRequestError(e)
             );
     }
 
     /**
      * Try connecting to the input peripheral id, and then call the connect
      * callback if connection is successful.
-     * @param {number} id - the id of the peripheral to connect to
-     * @param {string} pin - an optional pin for pairing
+     * @param id - the id of the peripheral to connect to
+     * @param pin - an optional pin for pairing
      */
-    connectPeripheral (id, pin = null) {
-        const params = {peripheralId: id};
+    connectPeripheral (id: number | string, pin: string | null = null): void {
+        const params: BTParams = {peripheralId: id};
         if (pin) {
             params.pin = pin;
         }
@@ -70,7 +97,7 @@ class BT extends JSONRPC {
                 this._runtime.emit(this._runtime.constructor.PERIPHERAL_CONNECTED);
                 this._connectCallback();
             })
-            .catch(e => {
+            .catch((e: unknown) => {
                 this._handleRequestError(e);
             });
     }
@@ -78,7 +105,7 @@ class BT extends JSONRPC {
     /**
      * Close the websocket.
      */
-    disconnect () {
+    disconnect (): void {
         if (this._connected) {
             this._connected = false;
         }
@@ -96,30 +123,35 @@ class BT extends JSONRPC {
     }
 
     /**
-     * @return {bool} whether the peripheral is connected.
+     * @returns whether the peripheral is connected.
      */
-    isConnected () {
+    isConnected (): boolean {
         return this._connected;
     }
 
-    sendMessage (options) {
+    /**
+     * @param options - message options sent to the peripheral
+     * @returns promise for the remote send request
+     */
+    sendMessage (options: object): Promise<unknown> {
         return this.sendRemoteRequest('send', options)
-            .catch(e => {
+            .catch((e: unknown) => {
                 this.handleDisconnectError(e);
             });
     }
 
     /**
      * Handle a received call from the socket.
-     * @param {string} method - a received method label.
-     * @param {object} params - a received list of parameters.
-     * @return {object} - optional return value.
+     * @param method - a received method label.
+     * @param params - a received list of parameters.
+     * @returns optional return value.
      */
-    didReceiveCall (method, params) {
+    override didReceiveCall (method: string, params: object): unknown {
+        const p = params as BTParams;
         // TODO: Add peripheral 'undiscover' handling
         switch (method) {
         case 'didDiscoverPeripheral':
-            this._availablePeripherals[params.peripheralId] = params;
+            this._availablePeripherals[String(p.peripheralId)] = p;
             this._runtime.emit(
                 this._runtime.constructor.PERIPHERAL_LIST_UPDATE,
                 this._availablePeripherals
@@ -129,7 +161,7 @@ class BT extends JSONRPC {
             }
             break;
         case 'userDidPickPeripheral':
-            this._availablePeripherals[params.peripheralId] = params;
+            this._availablePeripherals[String(p.peripheralId)] = p;
             this._runtime.emit(
                 this._runtime.constructor.USER_PICKED_PERIPHERAL,
                 this._availablePeripherals
@@ -147,7 +179,7 @@ class BT extends JSONRPC {
             }
             break;
         case 'didReceiveMessage':
-            this._messageCallback(params); // TODO: refine?
+            this._messageCallback(p); // TODO: refine?
             break;
         default:
             return 'nah';
@@ -164,10 +196,9 @@ class BT extends JSONRPC {
      *
      * Disconnect the socket, and if the extension using this socket has a
      * reset callback, call it. Finally, emit an error to the runtime.
+     * @param _e - the error
      */
-    handleDisconnectError (/* e */) {
-        // log.error(`BT error: ${JSON.stringify(e)}`);
-
+    handleDisconnectError (_e?: unknown): void {
         if (!this._connected) return;
 
         this.disconnect();
@@ -177,21 +208,22 @@ class BT extends JSONRPC {
         }
 
         this._runtime.emit(this._runtime.constructor.PERIPHERAL_CONNECTION_LOST_ERROR, {
-            message: `Scratch lost connection to`,
+            message: `Sailfish Studio lost connection to`,
             extensionId: this._extensionId
         });
     }
 
-    _handleRequestError (/* e */) {
-        // log.error(`BT error: ${JSON.stringify(e)}`);
-
+    /**
+     * @param _e - the error
+     */
+    _handleRequestError (_e?: unknown): void {
         this._runtime.emit(this._runtime.constructor.PERIPHERAL_REQUEST_ERROR, {
-            message: `Scratch lost connection to`,
+            message: `Sailfish Studio lost connection to`,
             extensionId: this._extensionId
         });
     }
 
-    _handleDiscoverTimeout () {
+    _handleDiscoverTimeout (): void {
         if (this._discoverTimeoutID) {
             window.clearTimeout(this._discoverTimeoutID);
         }

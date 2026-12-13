@@ -1,18 +1,26 @@
+import type Runtime from '../engine/runtime.js';
+
+/** Data from a DOM wheel event. */
+interface MouseWheelData {
+    deltaY: number;
+}
+
 class MouseWheel {
-    constructor (runtime) {
+    runtime: Runtime;
+
+    constructor (runtime: Runtime) {
         /**
          * Reference to the owning Runtime.
-         * @type{!Runtime}
          */
         this.runtime = runtime;
     }
 
     /**
      * Mouse wheel DOM event handler.
-     * @param  {object} data Data from DOM event.
+     * @param data Data from DOM event.
      */
-    postData (data) {
-        const matchFields = {};
+    postData (data: MouseWheelData): void {
+        const matchFields: {KEY_OPTION?: string} = {};
         if (data.deltaY < 0) {
             matchFields.KEY_OPTION = 'up arrow';
         } else if (data.deltaY > 0) {

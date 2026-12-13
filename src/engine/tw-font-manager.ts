@@ -1,5 +1,6 @@
 import EventEmitter from 'events';
 import AssetUtil from '../util/tw-asset-util.js';
+import type {AssetRuntime, ZipLike} from '../util/tw-asset-util.js';
 import StringUtil from '../util/string-util.js';
 import log from '../util/log.js';
 
@@ -36,7 +37,8 @@ interface FontRenderer {
 /** Minimal runtime surface used by font management. */
 interface FontManagerRuntime {
     renderer?: FontRenderer | null;
-    storage: {AssetType: {Font: string}};
+    storage: AssetRuntime['storage'] & {AssetType: {Font: string}};
+    wrapAssetRequest<T> (request: () => Promise<T>): Promise<T>;
 }
 
 /** A font entry as exposed to consumers (renderer / GUI). */
@@ -310,7 +312,7 @@ class FontManager extends EventEmitter {
      * @param zip - optional project zip
      * @param keepExisting - whether to keep already loaded fonts
      */
-    async deserialize (json: unknown, zip?: unknown, keepExisting?: boolean): Promise<void> {
+    async deserialize (json: unknown, zip?: ZipLike, keepExisting?: boolean): Promise<void> {
         if (!keepExisting) {
             this.clear();
         }
