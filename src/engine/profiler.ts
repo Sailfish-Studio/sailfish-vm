@@ -1,0 +1,310 @@
+/**
+ * @fileoverview
+ * A way to profile Scratch internal performance. Like what blocks run during a
+ * step? How much time do they take? How much time is spent inbetween blocks?
+ *
+ * Profiler aims for to spend as little time inside its functions while
+ * recording. For this it has a simple internal record structure that records a
+ * series of values for each START and STOP event in a single array. This lets
+ * all the values be pushed in one call for the array. This simplicity allows
+ * the contents of the start() and stop() calls to be inlined in areas that are
+ * called frequently enough to want even greater performance from Profiler so
+ * what is recorded better reflects on the profiled code and not Profiler
+ * itself.
+ */
+
+/** The next id returned for a new profile'd function. */
+let nextId = 0;
+
+/** The mapping of names to ids. */
+const profilerNames: Record<string, number> = {};
+
+/** The START event identifier in Profiler records. */
+const START = 0;
+
+/** The STOP event identifier in Profiler records. */
+const STOP = 1;
+
+/** The number of cells used in the records array by a START event. */
+const START_SIZE = 4;
+
+/** The number of cells used in the records array by a STOP event. */
+const STOP_SIZE = 2;
+
+/** Stored reference to Performance instance provided by the Browser. */
+const perf: Performance | undefined =
+    typeof window === 'object' && window.performance ? window.performance : undefined;
+
+/** Callback handle called by Profiler for each frame it decodes from its records. */
+export type FrameCallback = (frame: ProfilerFrame) => void;
+
+/**
+ * A set of information about a frame of execution that was recorded.
+ */
+class ProfilerFrame {
+    /** The numeric id of a record symbol like Runtime._step or blockFunction. */
+    id: number;
+    /** The amount of time spent inside the recorded frame and any deeper frames. */
+    totalTime: number;
+    /** The amount of time spent only inside this record frame. Not including time in any deeper frames. */
+    selfTime: number;
+    /** An arbitrary argument for the recorded frame. For example a block function might record its opcode as an argument. */
+    arg: unknown;
+    /** The depth of the recorded frame. */
+    depth: number;
+    /** A summarized count of the number of calls to this frame. */
+    count: number;
+
+    /**
+     * @param depth Depth of the frame in the recorded stack.
+     */
+    constructor (depth: number) {
+        this.id = -1;
+        this.totalTime = 0;
+        this.selfTime = 0;
+        this.arg = null;
+        this.depth = depth;
+        this.count = 0;
+    }
+}
+
+class Profiler {
+    /** Reference to the START record id constant. */
+    static START: number = START;
+
+    /** Reference to the STOP record id constant. */
+    static STOP: number = STOP;
+
+    /** A series of START and STOP values followed by arguments. */
+    records: unknown[];
+
+    /** An array of frames incremented on demand instead as part of start and stop. */
+    increments: Array<ProfilerFrame | undefined>;
+
+    /** An array of profiler frames separated by counter argument. */
+    counters: ProfilerFrame[];
+
+    /** A frame with no id or argument. */
+    nullFrame: ProfilerFrame;
+
+    /** A cache of ProfilerFrames to reuse when reporting the recorded frames in records. */
+    _stack: ProfilerFrame[];
+
+    /** A callback handle called with each decoded frame when reporting back all the recorded times. */
+    onFrame: FrameCallback;
+
+    /** A reference to the START record id constant. */
+    START: number;
+
+    /** A reference to the STOP record id constant. */
+    STOP: number;
+
+    /**
+     * @param onFrame a handle called for each recorded frame. The passed frame value may not be stored as it'll be
+     * updated with later frame information. Any information that is further stored by the handler should make copies
+     * or reduce the information.
+     */
+    constructor (onFrame: FrameCallback = function () {}) {
+        this.records = [];
+        this.increments = [];
+        this.counters = [];
+        this.nullFrame = new ProfilerFrame(-1);
+        this._stack = [new ProfilerFrame(0)];
+        this.onFrame = onFrame;
+        this.START = START;
+        this.STOP = STOP;
+    }
+
+    /**
+     * Start recording a frame of time for an id and optional argument.
+     * @param id The id returned by idByName for a name symbol like Runtime._step.
+     * @param arg An arbitrary argument value to store with the frame.
+     */
+    start (id: number, arg?: unknown): void {
+        this.records.push(START, id, arg, perf ? perf.now() : 0);
+    }
+
+    /**
+     * Stop the current frame.
+     */
+    stop (): void {
+        this.records.push(STOP, perf ? perf.now() : 0);
+    }
+
+    /**
+     * Increment the number of times this symbol is called.
+     * @param id The id returned by idByName for a name symbol.
+     */
+    increment (id: number): void {
+        let frame = this.increments[id];
+        if (!frame) {
+            frame = new ProfilerFrame(-1);
+            frame.id = id;
+            this.increments[id] = frame;
+        }
+        frame.count += 1;
+    }
+
+    /**
+     * Find or create a ProfilerFrame-like object whose counter can be incremented outside of the Profiler.
+     * @param id The id returned by idByName for a name symbol.
+     * @param arg The argument for a frame that identifies it in addition to the id.
+     * @returns A ProfilerFrame-like whose count should be incremented for each call.
+     */
+    frame (id: number, arg: unknown): {count: number} {
+        for (let i = 0; i < this.counters.length; i++) {
+            const counter = this.counters[i] as ProfilerFrame;
+            if (counter.id === id && counter.arg === arg) {
+                return counter;
+            }
+        }
+
+        const newCounter = new ProfilerFrame(-1);
+        newCounter.id = id;
+        newCounter.arg = arg;
+        this.counters.push(newCounter);
+        return newCounter;
+    }
+
+    /**
+     * Decode records and report all frames to `this.onFrame`.
+     */
+    reportFrames (): void {
+        const stack = this._stack;
+        let depth = 1;
+
+        // Step through the records and initialize Frame instances from the
+        // START and STOP events. START and STOP events are separated by events
+        // for deeper frames run by higher frames. Frames are stored on a stack
+        // and reinitialized for each START event. When a stop event is reach
+        // the Frame for the current depth has its final values stored and its
+        // passed to the current onFrame callback. This way Frames are "pushed"
+        // for each START event and "popped" for each STOP and handed to an
+        // outside handle to any desired reduction of the collected data.
+        for (let i = 0; i < this.records.length;) {
+            if (this.records[i] === START) {
+                if (depth >= stack.length) {
+                    stack.push(new ProfilerFrame(depth));
+                }
+
+                // Store id, arg, totalTime, and initialize selfTime.
+                const frame = stack[depth++] as ProfilerFrame;
+                frame.id = this.records[i + 1] as number;
+                frame.arg = this.records[i + 2];
+                // totalTime is first set as the time recorded by this START
+                // event. Once the STOP event is reached the stored start time
+                // is subtracted from the recorded stop time. The resulting
+                // difference is the actual totalTime, and replaces the start
+                // time in frame.totalTime.
+                frame.totalTime = this.records[i + 3] as number;
+                // selfTime is decremented until we reach the STOP event for
+                // this frame. totalTime will be added to it then to get the
+                // time difference.
+                frame.selfTime = 0;
+
+                i += START_SIZE;
+            } else if (this.records[i] === STOP) {
+                const now = this.records[i + 1] as number;
+
+                const frame = stack[--depth] as ProfilerFrame;
+                // totalTime is the difference between the start event time
+                // stored in totalTime and the stop event time pulled from this
+                // record.
+                frame.totalTime = now - frame.totalTime;
+                // selfTime is the difference of this frame's totalTime and the
+                // sum of totalTime of deeper frames.
+                frame.selfTime += frame.totalTime;
+
+                // Remove this frames totalTime from the parent's selfTime.
+                (stack[depth - 1] as ProfilerFrame).selfTime -= frame.totalTime;
+
+                // This frame occured once.
+                frame.count = 1;
+
+                this.onFrame(frame);
+
+                i += STOP_SIZE;
+            } else {
+                this.records.length = 0;
+                throw new Error('Unable to decode Profiler records.');
+            }
+        }
+
+        for (let j = 0; j < this.increments.length; j++) {
+            const increment = this.increments[j];
+            if (increment && increment.count > 0) {
+                this.onFrame(increment);
+                increment.count = 0;
+            }
+        }
+
+        for (let k = 0; k < this.counters.length; k++) {
+            const counter = this.counters[k] as ProfilerFrame;
+            if (counter.count > 0) {
+                this.onFrame(counter);
+                counter.count = 0;
+            }
+        }
+
+        this.records.length = 0;
+    }
+
+    /**
+     * Lookup or create an id for a frame name.
+     * @param name The name to return an id for.
+     * @returns The id for the passed name.
+     */
+    idByName (name: string): number {
+        return Profiler.idByName(name);
+    }
+
+    /**
+     * Reverse lookup the name from a given frame id.
+     * @param id The id to search for.
+     * @returns The name for the given id.
+     */
+    nameById (id: number): string | null {
+        return Profiler.nameById(id);
+    }
+
+    /**
+     * Lookup or create an id for a frame name.
+     * @param name The name to return an id for.
+     * @returns The id for the passed name.
+     */
+    static idByName (name: string): number {
+        let id = profilerNames[name];
+        if (typeof id !== 'number') {
+            id = nextId++;
+            profilerNames[name] = id;
+        }
+        return id;
+    }
+
+    /**
+     * Reverse lookup the name from a given frame id.
+     * @param id The id to search for.
+     * @returns The name for the given id.
+     */
+    static nameById (id: number): string | null {
+        for (const name in profilerNames) {
+            if (profilerNames[name] === id) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Profiler is only available on platforms with the Performance API.
+     * @returns Can the Profiler run in this browser?
+     */
+    static available (): boolean {
+        return (
+            typeof window === 'object' &&
+            typeof window.performance !== 'undefined');
+    }
+}
+
+export type {ProfilerFrame};
+export default Profiler;

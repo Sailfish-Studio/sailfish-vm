@@ -217,7 +217,7 @@ class Thread {
          */
         this.compiledFunction = null;
         /**
-         * @type {Object.<string, import('../compiler/compile').CompiledScript>}
+         * @type {?Object.<string, import('../compiler/compile').CompiledScript>}
          */
         this.procedures = null;
         this.executableHat = false;
@@ -285,7 +285,7 @@ class Thread {
 
     /**
      * Push stack and update stack frames appropriately.
-     * @param {string} blockId Block ID to push to stack.
+     * @param {?string} blockId Block ID to push to stack.
      */
     pushStack (blockId) {
         this.stack.push(blockId);

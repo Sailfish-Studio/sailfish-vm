@@ -28,7 +28,7 @@ class BlockUtility {
         this.thread = thread;
 
         this._nowObj = {
-            now: () => this.sequencer!.runtime.currentMSecs
+            now: () => this.sequencer!.runtime.currentMSecs ?? 0
         };
     }
 

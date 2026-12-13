@@ -1,8 +1,21 @@
-import Timer from '../util/timer';
-import Thread from './thread';
+import Timer from '../util/timer.js';
+import Thread from './thread.js';
 import execute from './execute.js';
-import compilerExecute from '../compiler/jsexecute';
-import Sampler from './tw-sampler';
+import type Runtime from './runtime.js';
+import compilerExecute from '../compiler/jsexecute.js';
+import Sampler from './tw-sampler.js';
+
+/** Structural view of a thread stack frame. */
+interface StackFrame {
+    warpMode?: boolean;
+    isLoop?: boolean;
+    waitingReporter?: unknown;
+    executionContext?: unknown;
+    [key: string]: unknown;
+}
+
+/** Narrow `peekStackFrame` (typed as `object` in the not-yet-migrated Thread). */
+const peekStackFrame = (thread: Thread): StackFrame => thread.peekStackFrame() as unknown as StackFrame;
 
 /**
  * Profiler frame name for stepping a single thread.
@@ -41,7 +54,11 @@ let stepThreadsInnerProfilerId = -1;
 let executeProfilerId = -1;
 
 class Sequencer {
-    constructor (runtime) {
+    timer: Timer;
+    runtime: Runtime;
+    activeThread: Thread | null;
+
+    constructor (runtime: Runtime) {
         /**
          * A utility timer for timing thread sequencing.
          * @type {!Timer}
@@ -103,7 +120,7 @@ class Sequencer {
             // Attempt to run each thread one time.
             const threads = this.runtime.threads;
             for (let i = 0; i < threads.length; i++) {
-                const activeThread = this.activeThread = threads[i];
+                const activeThread = this.activeThread = threads[i] as Thread;
                 // Check if the thread is done so it is not executed.
                 if (activeThread.stack.length === 0 ||
                     activeThread.status === Thread.STATUS_DONE) {
@@ -153,7 +170,7 @@ class Sequencer {
             if (stoppedThread) {
                 let nextActiveThread = 0;
                 for (let i = 0; i < this.runtime.threads.length; i++) {
-                    const thread = this.runtime.threads[i];
+                    const thread = this.runtime.threads[i] as Thread;
                     if (thread.stack.length !== 0 &&
                         thread.status !== Thread.STATUS_DONE) {
                         this.runtime.threads[nextActiveThread] = thread;
@@ -176,10 +193,10 @@ class Sequencer {
      * Step the requested thread for as long as necessary.
      * @param {!Thread} thread Thread object to step.
      */
-    stepThread (thread) {
+    stepThread (thread: Thread) {
         if (thread.isCompiled) {
             compilerExecute(thread);
-            if (this.runtime.sampler.enableBasic) this.runtime.sampler.pc[0] = Sampler.RUNTIME;
+            if (this.runtime.sampler.enableBasic) this.runtime.sampler.pc![0] = Sampler.RUNTIME;
             return;
         }
 
@@ -197,7 +214,7 @@ class Sequencer {
         // Save the current block ID to notice if we did control flow.
         while ((currentBlockId = thread.peekStack())) {
             const initialStackSize = thread.stack.length;
-            let isWarpMode = thread.peekStackFrame().warpMode;
+            let isWarpMode = peekStackFrame(thread).warpMode;
             if (isWarpMode && !thread.warpTimer) {
                 // Initialize warp-mode timer if it hasn't been already.
                 // This will start counting the thread toward `Sequencer.WARP_TIME`.
@@ -245,7 +262,7 @@ class Sequencer {
             if (
                 thread.stack.length === initialStackSize &&
                 thread.peekStack() === currentBlockId &&
-                !thread.peekStackFrame().waitingReporter
+                !peekStackFrame(thread).waitingReporter
             ) {
                 thread.goToNextBlock();
             }
@@ -259,7 +276,7 @@ class Sequencer {
                     return;
                 }
 
-                const stackFrame = thread.peekStackFrame();
+                const stackFrame = peekStackFrame(thread);
                 isWarpMode = stackFrame.warpMode;
 
                 if (stackFrame.isLoop) {
@@ -295,7 +312,7 @@ class Sequencer {
      * @param {number} branchNum Which branch to step to (i.e., 1, 2).
      * @param {boolean} isLoop Whether this block is a loop.
      */
-    stepToBranch (thread, branchNum, isLoop) {
+    stepToBranch (thread: Thread, branchNum: number, isLoop: boolean) {
         if (!branchNum) {
             branchNum = 1;
         }
@@ -304,7 +321,7 @@ class Sequencer {
             currentBlockId,
             branchNum
         );
-        thread.peekStackFrame().isLoop = isLoop;
+        peekStackFrame(thread).isLoop = isLoop;
         if (branchId) {
             // Push branch ID to the thread's stack.
             thread.pushStack(branchId);
@@ -318,7 +335,7 @@ class Sequencer {
      * @param {!Thread} thread Thread object to step to procedure.
      * @param {!string} procedureCode Procedure code of procedure to step to.
      */
-    stepToProcedure (thread, procedureCode) {
+    stepToProcedure (thread: Thread, procedureCode: string) {
         const definition = thread.target.blocks.getProcedureDefinition(procedureCode);
         if (!definition) {
             return;
@@ -333,7 +350,7 @@ class Sequencer {
         // from the stack by the sequencer, returning control to the caller.
         thread.pushStack(definition);
         // In known warp-mode threads, only yield when time is up.
-        if (thread.peekStackFrame().warpMode &&
+        if (peekStackFrame(thread).warpMode &&
             thread.warpTimer.timeElapsed() > Sequencer.WARP_TIME) {
             thread.status = Thread.STATUS_YIELD;
         } else {
@@ -352,7 +369,7 @@ class Sequencer {
                 }
             }
             if (doWarp) {
-                thread.peekStackFrame().warpMode = true;
+                peekStackFrame(thread).warpMode = true;
             } else if (isRecursive) {
                 // In normal-mode threads, yield any time we have a recursive call.
                 thread.status = Thread.STATUS_YIELD;
@@ -364,9 +381,9 @@ class Sequencer {
      * Retire a thread in the middle, without considering further blocks.
      * @param {!Thread} thread Thread object to retire.
      */
-    retireThread (thread) {
+    retireThread (thread: Thread) {
         thread.stack = [];
-        thread.stackFrame = [];
+        (thread as unknown as {stackFrame: unknown[]}).stackFrame = [];
         thread.requestScriptGlowInFrame = false;
         thread.status = Thread.STATUS_DONE;
         if (thread.isCompiled) {
