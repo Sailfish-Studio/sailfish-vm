@@ -1,8 +1,8 @@
 /**
- * @param {string} url
- * @returns {string}
+ * @param url - script URL
+ * @returns a human-readable name for logs
  */
-const urlForLogs = url => {
+const urlForLogs = (url: string): string => {
     if (url.startsWith('data:')) {
         return 'Custom extension';
     }
@@ -11,14 +11,14 @@ const urlForLogs = url => {
 
 /**
  * Run a script by adding a <script> element to the document, with error handling.
- * @param {string} url
- * @returns {Promise<void>} Resolves or rejects when the script's synchronous execution finishes.
+ * @param url - script URL
+ * @returns Resolves or rejects when the script's synchronous execution finishes.
  */
-const loadScriptElement = url => new Promise((resolve, reject) => {
+const loadScriptElement = (url: string): Promise<void> => new Promise((resolve, reject) => {
     const script = document.createElement('script');
 
     // This will catch errors during synchronous JS execution, including syntax errors.
-    const handleWindowError = event => {
+    const handleWindowError = (event: ErrorEvent): void => {
         if (document.currentScript !== script) {
             // Some other script is running, not us.
             return;
@@ -33,7 +33,7 @@ const loadScriptElement = url => new Promise((resolve, reject) => {
         }
     };
 
-    const removeWindowErrorHandler = () => {
+    const removeWindowErrorHandler = (): void => {
         window.removeEventListener('error', handleWindowError);
     };
     window.addEventListener('error', handleWindowError);

@@ -37,7 +37,25 @@ const generateAllow = () => Object.entries(featurePolicy)
     .map(([name, permission]) => `${name} ${permission}`)
     .join('; ');
 
+interface QueuedMessage {
+    data: unknown;
+    transfer?: Transferable[];
+}
+
+/** Message payload exchanged with the iframe sandbox. */
+interface IframeMessageData {
+    vmIframeId?: string;
+    ready?: boolean;
+    message?: unknown;
+}
+
 class IframeExtensionWorker {
+    id: string;
+    isRemote: boolean;
+    ready: boolean;
+    queuedMessages: QueuedMessage[];
+    iframe: HTMLIFrameElement;
+
     constructor () {
         this.id = uid();
         this.isRemote = true;
@@ -63,7 +81,7 @@ class IframeExtensionWorker {
         this.iframe.src = URL.createObjectURL(blob);
     }
 
-    _onWindowMessage (e) {
+    _onWindowMessage (e: MessageEvent): void {
         if (!e.data || e.data.vmIframeId !== this.id) {
             return;
         }
@@ -81,16 +99,17 @@ class IframeExtensionWorker {
         }
     }
 
-    onmessage () {
+    onmessage (_event?: {data: unknown}): void {
         // Should be overridden
     }
 
-    postMessage (data, transfer) {
-        if (this.ready) {
+    postMessage (data: unknown, transfer?: Transferable[]): void {
+        const contentWindow = this.iframe.contentWindow;
+        if (this.ready && contentWindow) {
             if (transfer) {
-                this.iframe.contentWindow.postMessage(data, '*', transfer);
+                contentWindow.postMessage(data, '*', transfer);
             } else {
-                this.iframe.contentWindow.postMessage(data, '*');
+                contentWindow.postMessage(data, '*');
             }
         } else {
             this.queuedMessages.push({data, transfer});

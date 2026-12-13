@@ -5,19 +5,19 @@
  */
 
 /**
- * @param {string} scratchXName
- * @returns {string}
+ * @param scratchXName - the ScratchX extension name
+ * @returns a Scratch 3 style extension id
  */
-const generateExtensionId = scratchXName => {
+const generateExtensionId = (scratchXName: string): string => {
     const sanitizedName = scratchXName.replace(/[^a-z0-9]/gi, '').toLowerCase();
     return `sbx${sanitizedName}`;
 };
 
 /**
- * @param {number} i 0-indexed index of argument in list
- * @returns {string} Scratch 3 argument name
+ * @param i 0-indexed index of argument in list
+ * @returns Scratch 3 argument name
  */
-const argumentIndexToId = i => i.toString();
+const argumentIndexToId = (i: number): string => i.toString();
 
 export {generateExtensionId, argumentIndexToId};
 export default {

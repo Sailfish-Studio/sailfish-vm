@@ -6,13 +6,32 @@
  * It's just supposed to be enough to make existing ScratchX extensions work, nothing more.
  */
 
-import log from '../util/log';
+import log from '../util/log.js';
 
-const jQuery = () => {
+/** Options accepted by the jQuery.ajax stub. */
+interface AjaxOptions {
+    url?: string;
+    data?: Record<string, unknown>;
+    success?: (result: unknown) => void;
+    error?: (error: unknown) => void;
+    dataType?: string;
+    jsonp?: string;
+    headers?: HeadersInit;
+    [key: string]: unknown;
+}
+
+/** The subset of jQuery implemented by this shim. */
+export interface JQueryShim {
+    (): never;
+    getScript (src: string, callback?: (result?: unknown) => void): void;
+    ajax (arg1: string | AjaxOptions, arg2?: AjaxOptions): Promise<void>;
+}
+
+const jQuery = (() => {
     throw new Error('Not implemented');
-};
+}) as JQueryShim;
 
-jQuery.getScript = (src, callback) => {
+jQuery.getScript = (src: string, callback?: (result?: unknown) => void): void => {
     const script = document.createElement('script');
     script.src = src;
     if (callback) {
@@ -23,14 +42,14 @@ jQuery.getScript = (src, callback) => {
 };
 
 /**
- * @param {Record<string, any>|undefined} obj
- * @returns {URLSearchParams}
+ * @param obj - object to convert to query parameters
+ * @returns the query parameters
  */
-const objectToQueryString = obj => {
+const objectToQueryString = (obj: Record<string, unknown> | undefined): URLSearchParams => {
     const params = new URLSearchParams();
     if (obj) {
         for (const key of Object.keys(obj)) {
-            params.set(key, obj[key]);
+            params.set(key, String(obj[key]));
         }
     }
     return params;
@@ -38,20 +57,20 @@ const objectToQueryString = obj => {
 
 let jsonpCallback = 0;
 
-jQuery.ajax = async (arg1, arg2) => {
-    let options = {};
+jQuery.ajax = async (arg1: string | AjaxOptions, arg2?: AjaxOptions): Promise<void> => {
+    let options: AjaxOptions = {};
 
     if (arg1 && arg2) {
         options = arg2;
-        options.url = arg1;
+        options.url = arg1 as string;
     } else if (arg1) {
-        options = arg1;
+        options = arg1 as AjaxOptions;
     }
 
     const urlParameters = objectToQueryString(options.data);
-    const getFinalURL = () => {
+    const getFinalURL = (): string => {
         const query = urlParameters.toString();
-        let url = options.url;
+        let url = options.url ?? '';
         if (query) {
             url += `?${query}`;
         }
@@ -63,12 +82,12 @@ jQuery.ajax = async (arg1, arg2) => {
         return url;
     };
 
-    const successCallback = result => {
+    const successCallback = (result: unknown): void => {
         if (options.success) {
             options.success(result);
         }
     };
-    const errorCallback = error => {
+    const errorCallback = (error: unknown): void => {
         log.error(error);
         if (options.error) {
             // The error object we provide here might not match what jQuery provides but it's enough to
@@ -80,8 +99,8 @@ jQuery.ajax = async (arg1, arg2) => {
     try {
         if (options.dataType === 'jsonp') {
             const callbackName = `_jsonp_callback${jsonpCallback++}`;
-            global[callbackName] = data => {
-                delete global[callbackName];
+            (globalThis as Record<string, unknown>)[callbackName] = (data: unknown): void => {
+                delete (globalThis as Record<string, unknown>)[callbackName];
                 successCallback(data);
             };
 

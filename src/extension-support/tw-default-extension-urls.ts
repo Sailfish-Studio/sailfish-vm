@@ -3,20 +3,20 @@
 
 import {EXTENSIONS_ORIGIN} from '../service-endpoints.js';
 
-const defaults = {
+const defaults: Record<string, string> = {
     // Box2D (`griffpatch`) is not listed here because our extension is not actually
     // compatible with the original version due to fields vs inputs.
 
-    // Scratch Lab Animated Text - https://lab.scratch.mit.edu/text/
+    // Scratch Lab Animated Text
     text: `${EXTENSIONS_ORIGIN}/lab/text.js`,
 
     // Turboloader's AudioStream
     audiostr: `${EXTENSIONS_ORIGIN}/turboloader/audiostream.js`,
 
-    // Face Sensing - https://lab.scratch.mit.edu/face/ - https://scratch.mit.edu/discuss/topic/842592/
+    // Face Sensing
     faceSensing: `${EXTENSIONS_ORIGIN}/lab/face-sensing.js`,
 
-    // Video Sprites - https://lab.scratch.mit.edu/videosprites/
+    // Video Sprites
     videoSprites: `${EXTENSIONS_ORIGIN}/lab/video-sprites.js`
 };
 

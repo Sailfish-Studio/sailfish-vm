@@ -33,7 +33,7 @@ class SecurityManager {
      * @param {string} extensionURL The URL of the custom extension.
      * @returns {'worker'|'iframe'|'unsandboxed'|Promise<'worker'|'iframe'|'unsandboxed'>}
      */
-    getSandboxMode (extensionURL) {
+    getSandboxMode (_extensionURL: string): Promise<string> | string {
         // Default to worker for Scratch compatibility
         return Promise.resolve('worker');
     }
@@ -45,7 +45,7 @@ class SecurityManager {
      * @param {string} extensionURL The URL of the custom extension.
      * @returns {Promise<boolean>|boolean}
      */
-    canLoadExtensionFromProject (extensionURL) {
+    canLoadExtensionFromProject (_extensionURL: string): Promise<boolean> | boolean {
         // Default to false for security
         return Promise.resolve(false);
     }
@@ -55,7 +55,7 @@ class SecurityManager {
      * @param {*} extensionURL The URL requested to be loaded.
      * @returns {Promise<string>|string} The URL to actually load.
      */
-    rewriteExtensionURL (extensionURL) {
+    rewriteExtensionURL (extensionURL: string): Promise<string> | string {
         return Promise.resolve(extensionURL);
     }
 
@@ -67,7 +67,7 @@ class SecurityManager {
      * @param {string} resourceURL
      * @returns {Promise<boolean>|boolean}
      */
-    canFetch (resourceURL) {
+    canFetch (_resourceURL: string): Promise<boolean> | boolean {
         // By default, allow any requests.
         return Promise.resolve(true);
     }
@@ -79,7 +79,7 @@ class SecurityManager {
      * @param {string} websiteURL
      * @returns {Promise<boolean>|boolean}
      */
-    canOpenWindow (websiteURL) {
+    canOpenWindow (_websiteURL: string): Promise<boolean> | boolean {
         // By default, allow all.
         return Promise.resolve(true);
     }
@@ -92,7 +92,7 @@ class SecurityManager {
      * @param {string} websiteURL
      * @returns {Promise<boolean>|boolean}
      */
-    canRedirect (websiteURL) {
+    canRedirect (_websiteURL: string): Promise<boolean> | boolean {
         // By default, allow all.
         return Promise.resolve(true);
     }
@@ -150,7 +150,7 @@ class SecurityManager {
      * @param {string} documentURL The URL of the embed.
      * @returns {Promise<boolean>|boolean}
      */
-    canEmbed (documentURL) {
+    canEmbed (_documentURL: string): Promise<boolean> | boolean {
         return Promise.resolve(true);
     }
 
@@ -160,7 +160,7 @@ class SecurityManager {
      * @param {string} name The name of the file
      * @returns {Promise<boolean>|boolean}
      */
-    canDownload (resourceURL, name) {
+    canDownload (_resourceURL: string, _name: string): Promise<boolean> | boolean {
         return Promise.resolve(true);
     }
 }

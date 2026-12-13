@@ -1,17 +1,19 @@
 /* eslint-env worker */
 
-import ScratchCommon from './tw-extension-api-common';
-import createScratchX from './tw-scratchx-compatibility-layer';
-import dispatch from '../dispatch/worker-dispatch';
-import log from '../util/log';
-import __imported_7 from './tw-extension-worker-context';
+declare function importScripts (...urls: string[]): void;
+
+import ScratchCommon from './tw-extension-api-common.js';
+import createScratchX from './tw-scratchx-compatibility-layer.js';
+import dispatch from '../dispatch/worker-dispatch.js';
+import log from '../util/log.js';
+import __imported_7 from './tw-extension-worker-context.js';
 const {isWorker} = __imported_7;
-import createTranslate from './tw-l10n';
-import loadScriptElement from './tw-load-script-element';
+import createTranslate from './tw-l10n.js';
+import loadScriptElement from './tw-load-script-element.js';
 
 const translate = createTranslate(null);
 
-const loadScripts = url => {
+const loadScripts = (url: string): void | Promise<void> => {
     if (isWorker) {
         importScripts(url);
     } else {
@@ -20,6 +22,13 @@ const loadScripts = url => {
 };
 
 class ExtensionWorker {
+    nextExtensionId: number;
+    initialRegistrations: Array<Promise<unknown>> | null;
+    firstRegistrationPromise: Promise<void>;
+    firstRegistrationCallback!: () => void;
+    workerId!: number;
+    extensions: object[];
+
     constructor () {
         this.nextExtensionId = 0;
 
@@ -31,7 +40,7 @@ class ExtensionWorker {
 
         dispatch.waitForConnection.then(() => {
             dispatch.call('extensions', 'allocateWorker').then(async x => {
-                const [id, extension] = x;
+                const [id, extension] = x as [number, string];
                 this.workerId = id;
 
                 try {
@@ -41,7 +50,7 @@ class ExtensionWorker {
                     const initialRegistrations = this.initialRegistrations;
                     this.initialRegistrations = null;
 
-                    Promise.all(initialRegistrations).then(() => dispatch.call('extensions', 'onWorkerInit', id));
+                    Promise.all(initialRegistrations || []).then(() => dispatch.call('extensions', 'onWorkerInit', id));
                 } catch (e) {
                     log.error(e);
                     dispatch.call('extensions', 'onWorkerInit', id, `${e}`);
@@ -52,7 +61,7 @@ class ExtensionWorker {
         this.extensions = [];
     }
 
-    register (extensionObject) {
+    register (extensionObject: object): Promise<unknown> {
         const extensionId = this.nextExtensionId++;
         this.extensions.push(extensionObject);
         const serviceName = `extension.${this.workerId}.${extensionId}`;
@@ -66,10 +75,11 @@ class ExtensionWorker {
     }
 }
 
-global.Scratch = global.Scratch || {};
-Object.assign(global.Scratch, ScratchCommon, {
+const g = globalThis as Record<string, unknown>;
+g.Scratch = g.Scratch || {};
+Object.assign(g.Scratch as Record<string, unknown>, ScratchCommon, {
     canFetch: () => Promise.resolve(true),
-    fetch: (url, options) => fetch(url, options),
+    fetch: (url: string, options?: RequestInit) => fetch(url, options),
     canOpenWindow: () => Promise.resolve(false),
     openWindow: () => Promise.reject(new Error('Scratch.openWindow not supported in sandboxed extensions')),
     canRedirect: () => Promise.resolve(false),
@@ -89,8 +99,8 @@ Object.assign(global.Scratch, ScratchCommon, {
  * Expose only specific parts of the worker to extensions.
  */
 const extensionWorker = new ExtensionWorker();
-global.Scratch.extensions = {
+(g.Scratch as Record<string, unknown>).extensions = {
     register: extensionWorker.register.bind(extensionWorker)
 };
 
-global.ScratchExtensions = createScratchX(global.Scratch);
+g.ScratchExtensions = createScratchX(g.Scratch as Parameters<typeof createScratchX>[0]);
