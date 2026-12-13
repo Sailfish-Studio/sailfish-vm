@@ -194,7 +194,7 @@ const convert = (
         const defaultArgumentValues = blockDescriptor.slice(3);
 
         let scratchText = '';
-        const argumentInfo: Record<string, Scratch3ArgumentInfo> = {};
+        const argumentInfo: Scratch3ArgumentInfo[] = [];
         const blockTextParts = blockText.split(/%([\w.:]+)/g);
         for (let i = 0; i < blockTextParts.length; i++) {
             const part = blockTextParts[i] as string;
@@ -204,7 +204,7 @@ const convert = (
                 const argumentIndex = Math.floor(i / 2).toString();
                 const argumentDefaultValue = defaultArgumentValues[Number(argumentIndex)];
                 const argumentId = argumentIndexToId(Number(argumentIndex));
-                argumentInfo[argumentId] = parseScratchXArgument(part, argumentDefaultValue);
+                argumentInfo[Number(argumentId)] = parseScratchXArgument(part, argumentDefaultValue);
                 scratchText += `[${argumentId}]`;
             } else {
                 scratchText += part;
@@ -221,7 +221,7 @@ const convert = (
         info.blocks.push(blockInfo);
 
         const originalFunction = functions[functionName] as ((...args: unknown[]) => unknown) | undefined;
-        const argumentCount = Object.keys(argumentInfo).length;
+        const argumentCount = argumentInfo.length;
         scratch3Extension[functionName] = wrapScratchXFunction(
             originalFunction as (...args: unknown[]) => unknown,
             argumentCount,
