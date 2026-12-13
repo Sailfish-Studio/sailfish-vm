@@ -23,7 +23,7 @@ class _StackFrame {
     justReported: unknown;
     reporting: string | null;
     reported: unknown;
-    waitingReporter: string | null;
+    waitingReporter: string | boolean | null;
     params: Record<string, unknown> | null;
     executionContext: Record<string, unknown> | null;
     op: {id: string; [key: string]: unknown} | null;
@@ -168,6 +168,7 @@ class Thread {
     procedures: Record<string, unknown> | null;
     executableHat: boolean;
     compatibilityStackFrame: Record<string, unknown> | null;
+    updateMonitor?: boolean;
     stackClick: boolean | undefined;
 
     constructor (firstBlock: string) {

@@ -1,55 +1,61 @@
-import BlockUtility from './block-utility';
-import BlocksExecuteCache from './blocks-execute-cache';
-import log from '../util/log';
-import Thread from './thread';
-import cast from '../util/cast';
+import BlockUtility from './block-utility.js';
+import BlocksExecuteCache from './blocks-execute-cache.js';
+import type {ArgValues, BlockCached as BlockCachedShape, BlockInfo} from './blocks-execute-cache.js';
+import log from '../util/log.js';
+import Thread from './thread.js';
+import cast from '../util/cast.js';
+import type Sequencer from './sequencer.js';
+import type Blocks from './blocks.js';
+import type Profiler from './profiler.js';
 
 /**
- * Single BlockUtility instance reused by execute for every pritimive ran.
- * @const
+ * Single BlockUtility instance reused by execute for every primitive ran.
  */
 const blockUtility = new BlockUtility();
 
 /**
  * Profiler frame name for block functions.
- * @const {string}
  */
 const blockFunctionProfilerFrame = 'blockFunction';
 
-/**
- * Profiler frame ID for 'blockFunction'.
- * @type {number}
- */
+/** Profiler frame ID for 'blockFunction'. */
 let blockFunctionProfilerId = -1;
+
+/** A reported value stored while a promise is pending. */
+interface ReportedValue {
+    opCached: string;
+    inputValue: unknown;
+}
 
 /**
  * Utility function to determine if a value is a Promise.
- * @param {*} value Value to check for a Promise.
- * @return {boolean} True if the value appears to be a Promise.
+ * @param value Value to check for a Promise.
+ * @returns True if the value appears to be a Promise.
  */
-const isPromise = function (value) {
+const isPromise = function (value: unknown): boolean {
     return (
         value !== null &&
         typeof value === 'object' &&
-        typeof value.then === 'function'
+        typeof (value as {then?: unknown}).then === 'function'
     );
 };
 
 /**
  * Handle any reported value from the primitive, either directly returned
  * or after a promise resolves.
- * @param {*} resolvedValue Value eventually returned from the primitive.
- * @param {!Sequencer} sequencer Sequencer stepping the thread for the ran
- * primitive.
- * @param {!Thread} thread Thread containing the primitive.
- * @param {!string} currentBlockId Id of the block in its thread for value from
- * the primitive.
- * @param {!string} opcode opcode used to identify a block function primitive.
- * @param {!boolean} isHat Is the current block a hat?
+ * @param resolvedValue Value eventually returned from the primitive.
+ * @param sequencer Sequencer stepping the thread for the ran primitive.
+ * @param thread Thread containing the primitive.
+ * @param blockCached The cached block information.
+ * @param lastOperation Whether this is the last operation in the block cache.
  */
-// @todo move this to callback attached to the thread when we have performance
-// metrics (dd)
-const handleReport = function (resolvedValue, sequencer, thread, blockCached, lastOperation) {
+const handleReport = function (
+    resolvedValue: unknown,
+    sequencer: Sequencer,
+    thread: Thread,
+    blockCached: BlockCachedShape,
+    lastOperation: boolean
+): void {
     const currentBlockId = blockCached.id;
     const opcode = blockCached.opcode;
     const isHat = blockCached._isHat;
@@ -65,8 +71,9 @@ const handleReport = function (resolvedValue, sequencer, thread, blockCached, la
             // If this is an edge-activated hat, only proceed if the value is
             // true and used to be false, or the stack was activated explicitly
             // via stack click
-            const hasOldEdgeValue = thread.target.hasEdgeActivatedValue(currentBlockId);
-            const oldEdgeValue = thread.target.updateEdgeActivatedValue(
+            const target = thread.target as NonNullable<Thread['target']>;
+            const hasOldEdgeValue = target.hasEdgeActivatedValue(currentBlockId);
+            const oldEdgeValue = target.updateEdgeActivatedValue(
                 currentBlockId,
                 resolvedValue
             );
@@ -85,16 +92,17 @@ const handleReport = function (resolvedValue, sequencer, thread, blockCached, la
             sequencer.retireThread(thread);
         }
     } else if ((isConditional || isLoop) && typeof resolvedValue !== 'undefined') {
-        sequencer.stepToBranch(thread, cast.toNumber(resolvedValue), isLoop);
+        sequencer.stepToBranch(thread, cast.toNumber(resolvedValue), Boolean(isLoop));
     } else {
         // In a non-hat, report the value visually if necessary if
         // at the top of the thread stack.
         if (lastOperation && typeof resolvedValue !== 'undefined' && thread.atStackTop()) {
             if (thread.stackClick) {
-                sequencer.runtime.visualReport(thread.target, currentBlockId, resolvedValue);
+                (sequencer.runtime.visualReport as unknown as (target: unknown, blockId: string, value: unknown) => void)(thread.target, currentBlockId, resolvedValue);
             }
             if (thread.updateMonitor) {
-                const targetId = sequencer.runtime.monitorBlocks.getBlock(currentBlockId).targetId;
+                const monitorBlock = sequencer.runtime.monitorBlocks.getBlock(currentBlockId) as {targetId?: string | null} | null;
+                const targetId = monitorBlock ? monitorBlock.targetId : null;
                 if (targetId && !sequencer.runtime.getTargetById(targetId)) {
                     // Target no longer exists
                     return;
@@ -111,22 +119,35 @@ const handleReport = function (resolvedValue, sequencer, thread, blockCached, la
     }
 };
 
-const handlePromiseResolution = (resolvedValue, sequencer, thread, blockCached, lastOperation) => {
+/**
+ * @param resolvedValue - the value the promise resolved with
+ * @param sequencer - the executing sequencer
+ * @param thread - the thread to resume
+ * @param blockCached - the cached block information
+ * @param lastOperation - whether this is the last operation in the cache
+ */
+const handlePromiseResolution = (
+    resolvedValue: unknown,
+    sequencer: Sequencer,
+    thread: Thread,
+    blockCached: BlockCachedShape,
+    lastOperation: boolean
+): void => {
     handleReport(resolvedValue, sequencer, thread, blockCached, lastOperation);
     // If it's a command block or a top level reporter in a stackClick.
     // TW: Don't mangle the stack when we just finished executing a hat block.
     // Hat block is always the top and first block of the script. There are no loops to find.
     if (lastOperation && (!blockCached._isHat || thread.stackClick)) {
         let stackFrame;
-        let nextBlockId;
+        let nextBlockId: string | null = null;
         do {
             // In the case that the promise is the last block in the current thread stack
             // We need to pop out repeatedly until we find the next block.
             const popped = thread.popStack();
-            if (popped === null) {
+            if (popped === null || typeof popped === 'undefined') {
                 return;
             }
-            nextBlockId = thread.target.blocks.getNextBlock(popped);
+            nextBlockId = (thread.target!.blocks.getNextBlock(popped) as string | null | undefined) ?? null;
             if (nextBlockId !== null) {
                 // A next block exists so break out this loop
                 break;
@@ -140,7 +161,20 @@ const handlePromiseResolution = (resolvedValue, sequencer, thread, blockCached, 
     }
 };
 
-const handlePromise = (primitiveReportedValue, sequencer, thread, blockCached, lastOperation) => {
+/**
+ * @param primitiveReportedValue - the promise the primitive returned
+ * @param sequencer - the executing sequencer
+ * @param thread - the executing thread
+ * @param blockCached - the cached block information
+ * @param lastOperation - whether this is the last operation in the cache
+ */
+const handlePromise = (
+    primitiveReportedValue: Promise<unknown>,
+    sequencer: Sequencer,
+    thread: Thread,
+    blockCached: BlockCachedShape,
+    lastOperation: boolean
+): void => {
     if (thread.status === Thread.STATUS_RUNNING) {
         // Primitive returned a promise; automatically yield thread.
         thread.status = Thread.STATUS_PROMISE_WAIT;
@@ -148,156 +182,113 @@ const handlePromise = (primitiveReportedValue, sequencer, thread, blockCached, l
     // Promise handlers
     primitiveReportedValue.then(resolvedValue => {
         handlePromiseResolution(resolvedValue, sequencer, thread, blockCached, lastOperation);
-    }, rejectionReason => {
+    }, (rejectionReason: unknown) => {
         // Promise rejected: the primitive had some error.
         log.warn('Primitive rejected promise: ', rejectionReason);
-        handlePromiseResolution(`${rejectionReason}`, sequencer, thread, blockCached, lastOperation);
+        handlePromiseResolution(`${String(rejectionReason)}`, sequencer, thread, blockCached, lastOperation);
     });
 };
 
 /**
  * A execute.js internal representation of a block to reduce the time spent in
  * execute as the same blocks are called the most.
- *
- * With the help of the Blocks class create a mutable copy of block
- * information. The members of BlockCached derived values of block information
- * that does not need to be reevaluated until a change in Blocks. Since Blocks
- * handles where the cache instance is stored, it drops all cache versions of a
- * block when any change happens to it. This way we can quickly execute blocks
- * and keep perform the right action according to the current block information
- * in the editor.
- *
- * @param {Blocks} blockContainer the related Blocks instance
- * @param {object} cached default set of cached values
  */
-class BlockCached {
-    constructor (blockContainer, cached) {
-        /**
-         * Block id in its parent set of blocks.
-         * @type {string}
-         */
+class BlockCached implements BlockCachedShape {
+    id: string;
+    opcode: string;
+    fields: BlockInfo['fields'];
+    inputs: BlockInfo['inputs'];
+    mutation: BlockInfo['mutation'];
+    _profiler: unknown;
+    _profilerFrame: {count: number} | null;
+    _isHat: boolean;
+    _isConditional: boolean;
+    _isLoop: boolean;
+    _blockFunction: ((...args: unknown[]) => unknown) | null | undefined;
+    _definedBlockFunction: boolean;
+    _isShadowBlock: boolean;
+    _shadowValue: unknown;
+    _fields: BlockInfo['fields'];
+    _inputs: BlockInfo['inputs'];
+    _argValues: ArgValues;
+    _parentKey: string | null;
+    _parentValues: ArgValues | null;
+    _ops: BlockCachedShape[];
+
+    /**
+     * @param blockContainer the related Blocks instance
+     * @param cached default set of cached values
+     */
+    constructor (blockContainer: Blocks, cached: BlockInfo) {
+        /** Block id in its parent set of blocks. */
         this.id = cached.id;
 
-        /**
-         * Block operation code for this block.
-         * @type {string}
-         */
+        /** Block operation code for this block. */
         this.opcode = cached.opcode;
 
-        /**
-         * Original block object containing argument values for static fields.
-         * @type {object}
-         */
+        /** Original block object containing argument values for static fields. */
         this.fields = cached.fields;
 
-        /**
-         * Original block object containing argument values for executable inputs.
-         * @type {object}
-         */
+        /** Original block object containing argument values for executable inputs. */
         this.inputs = cached.inputs;
 
-        /**
-         * Procedure mutation.
-         * @type {?object}
-         */
+        /** Procedure mutation. */
         this.mutation = cached.mutation;
 
-        /**
-         * The profiler the block is configured with.
-         * @type {?Profiler}
-         */
+        /** The profiler the block is configured with. */
         this._profiler = null;
 
-        /**
-         * Profiler information frame.
-         * @type {?ProfilerFrame}
-         */
+        /** Profiler information frame. */
         this._profilerFrame = null;
 
-        /**
-         * Is the opcode a hat (event responder) block.
-         * @type {boolean}
-         */
+        /** Is the opcode a hat (event responder) block. */
         this._isHat = false;
 
-        /**
-         * The block opcode's implementation function.
-         * @type {?function}
-         */
+        /** The block opcode's implementation function. */
         this._blockFunction = null;
 
-        /**
-         * Is the block function defined for this opcode?
-         * @type {boolean}
-         */
+        /** Is the block function defined for this opcode? */
         this._definedBlockFunction = false;
 
-        /**
-         * Is this block a block with no function but a static value to return.
-         * @type {boolean}
-         */
+        /** Is this block a block with no function but a static value to return. */
         this._isShadowBlock = false;
 
-        /**
-         * The static value of this block if it is a shadow block.
-         * @type {?any}
-         */
+        /** The static value of this block if it is a shadow block. */
         this._shadowValue = null;
 
-        /**
-         * A copy of the block's fields that may be modified.
-         * @type {object}
-         */
+        /** A copy of the block's fields that may be modified. */
         this._fields = Object.assign({}, this.fields);
 
-        /**
-         * A copy of the block's inputs that may be modified.
-         * @type {object}
-         */
+        /** A copy of the block's inputs that may be modified. */
         this._inputs = Object.assign({}, this.inputs);
 
-        /**
-         * An arguments object for block implementations. All executions of this
-         * specific block will use this objecct.
-         * @type {object}
-         */
+        /** An arguments object for block implementations. */
         this._argValues = {
             mutation: this.mutation
         };
 
-        /**
-         * The inputs key the parent refers to this BlockCached by.
-         * @type {string}
-         */
+        /** The inputs key the parent refers to this BlockCached by. */
         this._parentKey = null;
 
-        /**
-         * The target object where the parent wants the resulting value stored
-         * with _parentKey as the key.
-         * @type {object}
-         */
+        /** The target object where the parent wants the resulting value stored. */
         this._parentValues = null;
 
-        /**
-         * A sequence of non-shadow operations that can must be performed. This
-         * list recreates the order this block and its children are executed.
-         * Since the order is always the same we can safely store that order
-         * and iterate over the operations instead of dynamically walking the
-         * tree every time.
-         * @type {Array<BlockCached>}
-         */
+        /** A sequence of non-shadow operations that can must be performed. */
         this._ops = [];
 
-        const {runtime} = blockUtility.sequencer;
+        this._isConditional = false;
+        this._isLoop = false;
+
+        const {runtime} = blockUtility.sequencer!;
 
         const {opcode, fields, inputs} = this;
 
         // Assign opcode isHat and blockFunction data to avoid dynamic lookups.
         this._isHat = runtime.getIsHat(opcode);
-        this._blockFunction = runtime.getOpcodeFunction(opcode);
+        this._blockFunction = runtime.getOpcodeFunction(opcode) as ((...args: unknown[]) => unknown) | undefined;
         this._definedBlockFunction = typeof this._blockFunction !== 'undefined';
 
-        const flowing = runtime._flowing[opcode];
+        const flowing = runtime._flowing[opcode] as {conditional?: boolean; loop?: boolean} | undefined;
         this._isConditional = !!(flowing && flowing.conditional);
         this._isLoop = !!(flowing && flowing.loop);
 
@@ -308,21 +299,23 @@ class BlockCached {
             fieldKeys.length === 1 &&
             Object.keys(inputs).length === 0
         );
-        this._shadowValue = this._isShadowBlock && fields[fieldKeys[0]].value;
+        const firstFieldKey = fieldKeys[0] as string;
+        this._shadowValue = this._isShadowBlock && fields[firstFieldKey]!.value;
 
         // Store the static fields onto _argValues.
         for (const fieldName in fields) {
+            const field = fields[fieldName] as NonNullable<BlockInfo['fields'][string]>;
             if (
                 fieldName === 'VARIABLE' ||
                 fieldName === 'LIST' ||
                 fieldName === 'BROADCAST_OPTION'
             ) {
                 this._argValues[fieldName] = {
-                    id: fields[fieldName].id,
-                    name: fields[fieldName].value
+                    id: field.id,
+                    name: field.value
                 };
             } else {
-                this._argValues[fieldName] = fields[fieldName].value;
+                this._argValues[fieldName] = field.value;
             }
         }
 
@@ -337,33 +330,30 @@ class BlockCached {
                 name: null
             };
 
-            // We can go ahead and compute BROADCAST_INPUT if it is a shadow
-            // value.
-            const broadcastInput = this._inputs.BROADCAST_INPUT;
+            // We can go ahead and compute BROADCAST_INPUT if it is a shadow value.
+            const broadcastInput = this._inputs.BROADCAST_INPUT as {block?: string; shadow?: string | null};
             if (broadcastInput.block === broadcastInput.shadow) {
                 // Shadow dropdown menu is being used.
                 // Get the appropriate information out of it.
-                const shadow = blockContainer.getBlock(broadcastInput.shadow);
-                const broadcastField = shadow.fields.BROADCAST_OPTION;
-                this._argValues.BROADCAST_OPTION.id = broadcastField.id;
-                this._argValues.BROADCAST_OPTION.name = broadcastField.value;
+                const shadow = blockContainer.getBlock(broadcastInput.shadow as string) as
+                    {fields: Record<string, {id?: string; value?: unknown}>};
+                const broadcastField = shadow.fields.BROADCAST_OPTION as {id?: string; value?: unknown};
+                const argBroadcast = this._argValues.BROADCAST_OPTION as {id: unknown; name: unknown};
+                argBroadcast.id = broadcastField.id;
+                argBroadcast.name = broadcastField.value;
 
-                // Evaluating BROADCAST_INPUT here we do not need to do so
-                // later.
+                // Evaluating BROADCAST_INPUT here we do not need to do so later.
                 delete this._inputs.BROADCAST_INPUT;
             }
         }
 
-        // Cache all input children blocks in the operation lists. The
-        // operations can later be run in the order they appear in correctly
-        // executing the operations quickly in a flat loop instead of needing to
-        // recursivly iterate them.
+        // Cache all input children blocks in the operation lists.
         for (const inputName in this._inputs) {
-            const input = this._inputs[inputName];
+            const input = this._inputs[inputName] as {block?: string};
             if (input.block) {
                 const inputCached = BlocksExecuteCache.getCached(blockContainer, input.block, BlockCached);
 
-                if (inputCached._isHat) {
+                if (!inputCached || inputCached._isHat) {
                     continue;
                 }
 
@@ -390,10 +380,10 @@ class BlockCached {
 /**
  * Initialize a BlockCached instance so its command/hat
  * block and reporters can be profiled during execution.
- * @param {Profiler} profiler - The profiler that is currently enabled.
- * @param {BlockCached} blockCached - The blockCached instance to profile.
+ * @param profiler - The profiler that is currently enabled.
+ * @param blockCached - The blockCached instance to profile.
  */
-const _prepareBlockProfiling = function (profiler, blockCached) {
+const _prepareBlockProfiling = function (profiler: Profiler, blockCached: BlockCachedShape): void {
     blockCached._profiler = profiler;
 
     if (blockFunctionProfilerId === -1) {
@@ -402,16 +392,16 @@ const _prepareBlockProfiling = function (profiler, blockCached) {
 
     const ops = blockCached._ops;
     for (let i = 0; i < ops.length; i++) {
-        ops[i]._profilerFrame = profiler.frame(blockFunctionProfilerId, ops[i].opcode);
+        (ops[i] as BlockCachedShape)._profilerFrame = profiler.frame(blockFunctionProfilerId, (ops[i] as BlockCachedShape).opcode);
     }
 };
 
 /**
  * Execute a block.
- * @param {!Sequencer} sequencer Which sequencer is executing.
- * @param {!Thread} thread Thread which to read and execute.
+ * @param sequencer Which sequencer is executing.
+ * @param thread Thread which to read and execute.
  */
-const execute = function (sequencer, thread) {
+const execute = function (sequencer: Sequencer, thread: Thread): void {
     const runtime = sequencer.runtime;
 
     // store sequencer and thread so block functions can access them through
@@ -421,7 +411,7 @@ const execute = function (sequencer, thread) {
 
     // Current block to execute is the one on the top of the stack.
     const currentBlockId = thread.peekStack();
-    const currentStackFrame = thread.peekStackFrame();
+    const currentStackFrame = thread.peekStackFrame()!;
 
     let blockContainer = thread.blockContainer;
     let blockCached = BlocksExecuteCache.getCached(blockContainer, currentBlockId, BlockCached);
@@ -441,32 +431,30 @@ const execute = function (sequencer, thread) {
     let i = 0;
 
     if (currentStackFrame.reported !== null) {
-        const reported = currentStackFrame.reported;
+        const reported = currentStackFrame.reported as ReportedValue[];
         // Reinstate all the previous values.
         for (; i < reported.length; i++) {
-            const {opCached: oldOpCached, inputValue} = reported[i];
+            const {opCached: oldOpCached, inputValue} = reported[i] as ReportedValue;
 
             const opCached = ops.find(op => op.id === oldOpCached);
 
             if (opCached) {
                 const inputName = opCached._parentKey;
-                const argValues = opCached._parentValues;
+                const argValues = opCached._parentValues as ArgValues;
 
                 if (inputName === 'BROADCAST_INPUT') {
                     // Something is plugged into the broadcast input.
                     // Cast it to a string. We don't need an id here.
-                    argValues.BROADCAST_OPTION.id = null;
-                    argValues.BROADCAST_OPTION.name = cast.toString(inputValue);
+                    const broadcastArg = argValues.BROADCAST_OPTION as {id: unknown; name: unknown};
+                    broadcastArg.id = null;
+                    broadcastArg.name = cast.toString(inputValue);
                 } else {
-                    argValues[inputName] = inputValue;
+                    argValues[inputName as string] = inputValue;
                 }
             }
         }
 
         // Find the last reported block that is still in the set of operations.
-        // This way if the last operation was removed, we'll find the next
-        // candidate. If an earlier block that was performed was removed then
-        // we'll find the index where the last operation is now.
         if (reported.length > 0) {
             const lastExisting = reported.reverse().find(report => ops.find(op => op.id === report.opCached));
             if (lastExisting) {
@@ -477,22 +465,23 @@ const execute = function (sequencer, thread) {
         }
 
         // The reporting block must exist and must be the next one in the sequence of operations.
-        if (thread.justReported !== null && ops[i] && ops[i].id === currentStackFrame.reporting) {
-            const opCached = ops[i];
+        if (thread.justReported !== null && ops[i] && (ops[i] as BlockCachedShape).id === currentStackFrame.reporting) {
+            const opCached = ops[i] as BlockCachedShape;
             const inputValue = thread.justReported;
 
             thread.justReported = null;
 
             const inputName = opCached._parentKey;
-            const argValues = opCached._parentValues;
+            const argValues = opCached._parentValues as ArgValues;
 
             if (inputName === 'BROADCAST_INPUT') {
                 // Something is plugged into the broadcast input.
                 // Cast it to a string. We don't need an id here.
-                argValues.BROADCAST_OPTION.id = null;
-                argValues.BROADCAST_OPTION.name = cast.toString(inputValue);
+                const broadcastArg = argValues.BROADCAST_OPTION as {id: unknown; name: unknown};
+                broadcastArg.id = null;
+                broadcastArg.name = cast.toString(inputValue);
             } else {
-                argValues[inputName] = inputValue;
+                argValues[inputName as string] = inputValue;
             }
 
             i += 1;
@@ -507,53 +496,45 @@ const execute = function (sequencer, thread) {
 
     for (; i < length; i++) {
         const lastOperation = i === length - 1;
-        const opCached = ops[i];
-        currentStackFrame.op = opCached;
+        const opCached = ops[i] as BlockCachedShape;
+        currentStackFrame.op = {id: opCached.id};
 
-        const blockFunction = opCached._blockFunction;
+        const blockFunction = opCached._blockFunction as (...args: unknown[]) => unknown;
 
         // Update values for arguments (inputs).
         const argValues = opCached._argValues;
 
-        // Fields are set during opCached initialization.
-
         // Blocks should glow when a script is starting,
         // not after it has finished (see #1404).
-        // Only blocks in blockContainers that don't forceNoGlow
-        // should request a glow.
-        if (!blockContainer.forceNoGlow) {
+        if (!blockContainer!.forceNoGlow) {
             thread.requestScriptGlowInFrame = true;
         }
-
-        // Inputs are set during previous steps in the loop.
 
         const primitiveReportedValue = blockFunction(argValues, blockUtility);
 
         const primitiveIsPromise = isPromise(primitiveReportedValue);
         if (primitiveIsPromise || currentStackFrame.waitingReporter) {
             if (primitiveIsPromise) {
-                handlePromise(primitiveReportedValue, sequencer, thread, opCached, lastOperation);
+                handlePromise(primitiveReportedValue as Promise<unknown>, sequencer, thread, opCached, lastOperation);
             }
 
-            // Store the already reported values. They will be thawed into the
-            // future versions of the same operations by block id. The reporting
-            // operation if it is promise waiting will set its parent value at
-            // that time.
+            // Store the already reported values.
             thread.justReported = null;
-            currentStackFrame.reporting = ops[i].id;
+            currentStackFrame.reporting = ops[i]!.id;
             currentStackFrame.reported = ops.slice(0, i).map(reportedCached => {
                 const inputName = reportedCached._parentKey;
-                const reportedValues = reportedCached._parentValues;
+                const reportedValues = reportedCached._parentValues as ArgValues;
 
                 if (inputName === 'BROADCAST_INPUT') {
+                    const broadcastArg = reportedValues.BROADCAST_OPTION as {name: unknown};
                     return {
                         opCached: reportedCached.id,
-                        inputValue: reportedValues[inputName].BROADCAST_OPTION.name
+                        inputValue: broadcastArg.name
                     };
                 }
                 return {
                     opCached: reportedCached.id,
-                    inputValue: reportedValues[inputName]
+                    inputValue: reportedValues[inputName as string]
                 };
             });
 
@@ -567,15 +548,14 @@ const execute = function (sequencer, thread) {
                 // By definition a block that is not last in the list has a
                 // parent.
                 const inputName = opCached._parentKey;
-                const parentValues = opCached._parentValues;
+                const parentValues = opCached._parentValues as ArgValues;
 
                 if (inputName === 'BROADCAST_INPUT') {
-                    // Something is plugged into the broadcast input.
-                    // Cast it to a string. We don't need an id here.
-                    parentValues.BROADCAST_OPTION.id = null;
-                    parentValues.BROADCAST_OPTION.name = cast.toString(primitiveReportedValue);
+                    const broadcastArg = parentValues.BROADCAST_OPTION as {id: unknown; name: unknown};
+                    broadcastArg.id = null;
+                    broadcastArg.name = cast.toString(primitiveReportedValue);
                 } else {
-                    parentValues[inputName] = primitiveReportedValue;
+                    parentValues[inputName as string] = primitiveReportedValue;
                 }
             }
         } else if (thread.status === Thread.STATUS_DONE) {
@@ -586,15 +566,12 @@ const execute = function (sequencer, thread) {
 
     if (runtime.profiler !== null) {
         if (blockCached._profiler !== runtime.profiler) {
-            _prepareBlockProfiling(runtime.profiler, blockCached);
+            _prepareBlockProfiling(runtime.profiler as Profiler, blockCached);
         }
-        // Determine the index that is after the last executed block. `i` is
-        // currently the block that was just executed. `i + 1` will be the block
-        // after that. `length` with the min call makes sure we don't try to
-        // reference an operation outside of the set of operations.
+        // Determine the index that is after the last executed block.
         const end = Math.min(i + 1, length);
         for (let p = start; p < end; p++) {
-            ops[p]._profilerFrame.count += 1;
+            (ops[p] as BlockCachedShape)._profilerFrame!.count += 1;
         }
     }
 };
