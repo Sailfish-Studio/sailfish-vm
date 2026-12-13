@@ -4,14 +4,21 @@
  * caching execute information.
  */
 
+import type Blocks from './blocks.js';
+
+/** Cached execution data for a single block. */
+export type BlockCached = Record<string, unknown>;
+
+interface BlocksExecuteCacheShape {
+    getCached (blocks: Blocks, blockId: string, cacheType: unknown): BlockCached;
+}
+
 /**
  * A private method shared with execute to build an object containing the block
  * information execute needs and that is reset when other cached Blocks info is
- * reset.
- * @param {Blocks} blocks Blocks containing the expected blockId
- * @param {string} blockId blockId for the desired execute cache
+ * reset. `blocks.js` replaces `getCached` during initialization.
  */
-const BlocksExecuteCache = {
+const BlocksExecuteCache: BlocksExecuteCacheShape = {
     getCached () {
         throw new Error('blocks.js has not initialized BlocksExecuteCache');
     }

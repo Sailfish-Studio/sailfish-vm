@@ -2,26 +2,18 @@
  * These constants are copied from scratch-blocks/core/constants.js
  * @TODO find a way to require() these straight from scratch-blocks... maybe make a scratch-blocks/dist/constants.js?
  * @readonly
- * @enum {int}
  */
 const ScratchBlocksConstants = {
-    /**
-     * ENUM for output shape: hexagonal (booleans/predicates).
-     * @const
-     */
+    /** ENUM for output shape: hexagonal (booleans/predicates). */
     OUTPUT_SHAPE_HEXAGONAL: 1,
 
-    /**
-     * ENUM for output shape: rounded (numbers).
-     * @const
-     */
+    /** ENUM for output shape: rounded (numbers). */
     OUTPUT_SHAPE_ROUND: 2,
 
-    /**
-     * ENUM for output shape: squared (any/all values; strings).
-     * @const
-     */
+    /** ENUM for output shape: squared (any/all values; strings). */
     OUTPUT_SHAPE_SQUARE: 3
-};
+} as const;
+
+export type ScratchBlocksConstants = typeof ScratchBlocksConstants;
 
 export default ScratchBlocksConstants;

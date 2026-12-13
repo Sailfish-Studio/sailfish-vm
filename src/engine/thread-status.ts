@@ -15,7 +15,9 @@ const ThreadStatus = {
     YIELD_TICK: 3,
     /** Thread has finished. */
     DONE: 4
-};
+} as const;
+
+export type ThreadStatus = (typeof ThreadStatus)[keyof typeof ThreadStatus];
 
 export default ThreadStatus;
 export const {
