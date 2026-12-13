@@ -4,13 +4,57 @@
  * caching execute information.
  */
 
-import type Blocks from './blocks.js';
+/** A block field as stored in the block container. */
+export interface BlockCachedField {
+    id?: string;
+    name?: string;
+    value: unknown;
+    variableType?: string;
+}
+
+/** A block input as stored in the block container. */
+export interface BlockCachedInput {
+    name?: string;
+    block?: string;
+    shadow?: string | null;
+}
+
+/** The raw block data used to build an execute cache entry. */
+export interface BlockInfo {
+    id: string;
+    opcode: string;
+    fields: Record<string, BlockCachedField>;
+    inputs: Record<string, BlockCachedInput>;
+    mutation?: {warp?: unknown; [key: string]: unknown} | null;
+}
+
+/** Value bag passed to block primitive functions. */
+export interface ArgValues {
+    mutation?: unknown;
+    [key: string]: unknown;
+}
 
 /** Cached execution data for a single block. */
-export type BlockCached = Record<string, unknown>;
+export interface BlockCached extends BlockInfo {
+    _profiler: unknown;
+    _profilerFrame: {count: number} | null;
+    _isHat: boolean;
+    _isConditional?: boolean;
+    _isLoop?: boolean;
+    _blockFunction: ((...args: unknown[]) => unknown) | null | undefined;
+    _definedBlockFunction: boolean;
+    _isShadowBlock: boolean;
+    _shadowValue: unknown;
+    _fields: Record<string, BlockCachedField>;
+    _inputs: Record<string, BlockCachedInput>;
+    _argValues: ArgValues;
+    _parentKey: string | null;
+    _parentValues: ArgValues | null;
+    _ops: BlockCached[];
+}
 
 interface BlocksExecuteCacheShape {
-    getCached (blocks: Blocks, blockId: string, cacheType: unknown): BlockCached;
+    getCached (blocks: unknown, blockId: string | null, cacheType?: unknown): BlockCached | null;
 }
 
 /**

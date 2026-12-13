@@ -21,8 +21,8 @@ class _StackFrame {
     isLoop: boolean;
     warpMode: boolean;
     justReported: unknown;
-    reporting: string;
-    reported: Record<string, unknown> | null;
+    reporting: string | null;
+    reported: unknown;
     waitingReporter: string | null;
     params: Record<string, unknown> | null;
     executionContext: Record<string, unknown> | null;
