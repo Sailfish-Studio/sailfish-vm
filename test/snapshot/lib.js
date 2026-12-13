@@ -1,8 +1,8 @@
-const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
-const VM = require('../../src/virtual-machine');
-const JSGenerator = require('../../src/compiler/jsgen');
+import path from 'node:path';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import VM from '../../src/virtual-machine.js';
+import JSGenerator from '../../src/compiler/jsgen.js';
 
 const executeDir = path.resolve(__dirname, '../fixtures/execute');
 // sb2 project loading results in random IDs each time, so for now we only snapshot sb3 files
@@ -169,7 +169,7 @@ const saveSnapshot = (testCase, snapshot) => {
     fs.writeFileSync(getSnapshotPath(testCase), snapshot);
 };
 
-module.exports = {
+export default {
     tests: testCases,
     generateActualSnapshot,
     getExpectedSnapshot,

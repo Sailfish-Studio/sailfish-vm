@@ -1,5 +1,5 @@
 import mutationAdapter from './mutation-adapter';
-import html from 'htmlparser2';
+import * as html from 'htmlparser2';
 import uid from '../util/uid';
 
 /**
@@ -170,7 +170,7 @@ const adapter = function (e) {
     if (typeof e !== 'object') return;
     if (typeof e.xml !== 'object') return;
 
-    return domToBlocks(html.parseDOM(e.xml.outerHTML, {decodeEntities: true}));
+    return domToBlocks(html.parseDocument(e.xml.outerHTML, {decodeEntities: true}).children);
 };
 
 export default adapter;

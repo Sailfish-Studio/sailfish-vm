@@ -2,47 +2,53 @@
   "name": "@sailfish/vm",
   "version": "0.1.0",
   "description": "Virtual Machine for Scratch 3.0",
-  "author": "Massachusetts Institute of Technology",
+  "author": "Sailfish Studio",
   "license": "MPL-2.0",
-  "homepage": "https://github.com/scratchfoundation/scratch-vm#readme",
+  "homepage": "https://github.com/Sailfish-Studio/sailfish-vm#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/scratchfoundation/scratch-vm.git"
+    "url": "https://github.com/Sailfish-Studio/sailfish-vm.git"
   },
-  "main": "./src/index.js",
-  "browser": "./src/index.js",
+  "type": "module",
+  "main": "./src/index.ts",
+  "module": "./src/index.ts",
+  "browser": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "TRADEMARK",
+    "README.md"
+  ],
+  "sideEffects": false,
   "scripts": {
-    "build": "vite build",
-    "docs": "jsdoc -c .jsdoc.json",
-    "i18n:src": "mkdirp translations/core && format-message extract --out-file translations/core/en.json src/extensions/**/index.js",
-    "i18n:push": "tx-push-src scratch-editor extensions translations/core/en.json",
-    "lint": "eslint .",
-    "prepublish": "in-publish && npm run build || not-in-publish",
-    "test": "npm run lint && npm run test:node",
-    "test:node": "node --test --test-force-exit --test-timeout=30000 test/unit/*.js test/integration/*.js",
-    "test:unit": "node --test --test-force-exit --test-timeout=30000 test/unit/*.js",
-    "test:integration": "node --test --test-force-exit --test-timeout=30000 test/integration/*.js",
-    "version": "json -f package.json -I -e \"this.repository.sha = '$(git log -n1 --pretty=format:%H)'\""
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run test/unit",
+    "test:integration": "vitest run test/integration",
+    "lint": "oxlint"
   },
   "dependencies": {
-    "@sailfish/parser": "github:Sailfish-Studio/sailfish-parser#master",
-    "@vernier/godirect": "1.5.0",
-    "atob": "2.1.2",
-    "btoa": "1.2.1",
-    "canvas-toBlob": "1.0.0",
-    "decode-html": "2.0.0",
-    "diff-match-patch": "1.0.4",
-    "format-message": "6.2.1",
-    "htmlparser2": "3.10.0",
-    "scratch-sb1-converter": "0.2.7",
-    "scratch-translate-extension-languages": "^1.0.7",
-    "text-encoding": "0.7.0",
-    "uuid": "8.3.2",
-    "buffer": "^6.0.3",
-    "events": "^3.3.0",
-    "@sailfish/nanolog": "github:Sailfish-Studio/sailfish-nanolog#main",
     "@sailfish/json": "github:Sailfish-Studio/sailfish-json#main",
-    "@sailfish/jszip": "github:Sailfish-Studio/sailfish-jszip#main"
+    "@sailfish/jszip": "github:Sailfish-Studio/sailfish-jszip#main",
+    "@sailfish/nanolog": "github:Sailfish-Studio/sailfish-nanolog#main",
+    "@sailfish/parser": "github:Sailfish-Studio/sailfish-parser#master",
+    "@vernier/godirect": "^1.8.3",
+    "buffer": "^6.0.3",
+    "decode-html": "^2.0.0",
+    "diff-match-patch": "^1.0.5",
+    "events": "^3.3.0",
+    "format-message": "^6.2.4",
+    "htmlparser2": "^12.0.0",
+    "scratch-sb1-converter": "0.2.7",
+    "scratch-translate-extension-languages": "^1.0.7"
   },
   "peerDependencies": {
     "@sailfish/svg": "github:Sailfish-Studio/sailfish-svg#master"
@@ -54,23 +60,15 @@
     "@sailfish/i18n": "github:Sailfish-Studio/sailfish-i18n#master",
     "@sailfish/render": "github:Sailfish-Studio/sailfish-render#master",
     "@sailfish/storage": "github:Sailfish-Studio/sailfish-storage#master",
-    "adm-zip": "0.4.11",
-    "callsite": "1.0.0",
-    "docdash": "1.2.0",
-    "eslint": "8.55.0",
-    "eslint-config-scratch": "9.0.3",
-    "format-message-cli": "6.2.0",
-    "in-publish": "2.0.1",
-    "js-md5": "0.7.3",
-    "jsdoc": "3.6.6",
-    "json": "^9.0.4",
-    "lodash.defaultsdeep": "4.6.1",
-    "pngjs": "3.3.3",
-    "stats.js": "0.17.0",
-    "tiny-worker": "2.3.0",
-    "vite": "^8.4.2"
+    "@types/node": "^26.6.12",
+    "adm-zip": "^0.6.1",
+    "callsite": "^1.0.0",
+    "js-md5": "^0.11.0",
+    "oxlint": "^1.97.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
-  "private": true,
   "packageManager": "bun@1.4.5",
-  "type": "module"
+  "private": true
 }

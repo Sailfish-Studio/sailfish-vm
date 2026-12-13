@@ -1,4 +1,4 @@
-import Thread from './thread';
+import {STATUS_YIELD, STATUS_YIELD_TICK} from './thread-status';
 import Timer from '../util/timer';
 
 /**
@@ -105,14 +105,14 @@ class BlockUtility {
      * Set the thread to yield.
      */
     yield () {
-        this.thread.status = Thread.STATUS_YIELD;
+        this.thread.status = STATUS_YIELD;
     }
 
     /**
      * Set the thread to yield until the next tick of the runtime.
      */
     yieldTick () {
-        this.thread.status = Thread.STATUS_YIELD_TICK;
+        this.thread.status = STATUS_YIELD_TICK;
     }
 
     /**

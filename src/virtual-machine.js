@@ -1,6 +1,4 @@
-import {TextEncoder as TextEncoderPolyfill} from 'text-encoding';
 import {Buffer as NodeBuffer} from 'buffer';
-import 'canvas-toBlob';
 import validate from '@sailfish/parser';
 import {SB1File, ValidationError} from 'scratch-sb1-converter';
 import JSGenerator from './compiler/jsgen.js';
@@ -20,7 +18,6 @@ import sb2 from './serialization/sb2';
 import oldCompilerCompatibilityModule from './compiler/old-compiler-compatibility.js';
 import sb3 from './serialization/sb3';
 
-const _TextEncoder = typeof TextEncoder === 'undefined' ? TextEncoderPolyfill : TextEncoder;
 import EventEmitter from 'events';
 import JSZip from '@sailfish/jszip';
 
@@ -634,7 +631,7 @@ class VirtualMachine extends EventEmitter {
         const projectJson = this.toJSON();
 
         const files = {
-            'project.json': new _TextEncoder().encode(projectJson)
+            'project.json': new TextEncoder().encode(projectJson)
         };
         for (const fileDesc of this.serializeAssets()) {
             files[fileDesc.fileName] = fileDesc.fileContent;
@@ -1334,7 +1331,7 @@ class VirtualMachine extends EventEmitter {
         costume.asset = storage.createAsset(
             storage.AssetType.ImageVector,
             costume.dataFormat,
-            (new _TextEncoder()).encode(svg),
+            (new TextEncoder()).encode(svg),
             null,
             true // generate md5
         );

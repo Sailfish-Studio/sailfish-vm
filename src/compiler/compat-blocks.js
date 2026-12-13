@@ -1,4 +1,3 @@
-// @ts-check
 
 /**
  * @fileoverview List of blocks to be supported in the compiler compatibility layer.

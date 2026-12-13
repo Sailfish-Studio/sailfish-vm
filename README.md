@@ -1,34 +1,94 @@
-## Sailfish Studio/scratch-vm
+# @sailfish/vm
 
-Modified Scratch VM with a JIT compiler and more features.
+Sailfish Studio 的 Scratch 3.0 运行时内核（Virtual Machine）。它是
+[scratchfoundation/scratch-vm](https://github.com/scratchfoundation/scratch-vm) 的 fork，
+在此基础上加入了 JIT 编译器、扩展沙箱与一批运行时增强，并作为 `@sailfish/gui`、
+`@sailfish/packager` 等包的运行时依赖使用。
 
-This is a drop-in replacement for LLK/scratch-vm.
+## 包形态
 
-## Setup
+本包直接发布 TypeScript / ESM 源码，没有预构建产物：
 
-See https://github.com/TurboWarp/scratch-gui/wiki/Getting-Started to setup the complete TurboWarp environment.
+- `"type": "module"`，`main` / `module` / `browser` / `types` 均指向 `./src/index.ts`
+- 消费方（Vite / Vitest / Bun / Node 22 type stripping）直接吃源码，无需 `build`
+- 尚未迁移到 TypeScript 的文件保留为 `.js`，由 `allowJs` + `checkJs: false` 收留
 
-If you just want to play with the VM then it's the same process as upstream scratch-vm.
+```js
+import VirtualMachine from '@sailfish/vm';
 
-## Extension authors
+const vm = new VirtualMachine();
+vm.attachStorage(storage);
+await vm.loadProject(project);
+vm.start();
+```
 
-If you only use the standard reporter, boolean, and command block types, everything should just work without any changes.
+公开 API（`VirtualMachine`、`Runtime`、`BlockUtility`、`Target`、
+`RenderedTarget`、`Blocks`、扩展注册接口等）与上游保持兼容，GUI 与 packager
+依赖这些入口，改动需保持向后兼容。
 
-## Compiler Overview
+## 开发
 
-For a high-level overview of how the compiler works, see https://docs.turbowarp.org/how
+需要 [Bun](https://bun.sh) 1.4+（仓库自带 `.bun/` 时可用
+`export PATH=/root/sailfish-studio/.bun/bin:$PATH`）。
 
-For more technical information, read the code in src/compiler.
+```bash
+bun install
+bun run typecheck   # tsc --noEmit（strict）
+bun run test        # vitest run
+bun run test:unit   # 只跑 test/unit
+bun run test:integration # 只跑 test/integration
+bun run lint        # oxlint
+```
 
-## Public API
+测试使用 Vitest 5；旧 `node:test` 用例已迁移到 `test/**/*.test.js`。
+`test/fixtures/test-done.js`、`test/fixtures/subtest.js` 提供了与 `node:test`
+的 `done` 回调、`t.test()` 子测试等价的适配层。
 
-This section was too out of date to be useful. We hope to re-add it as some point.
+## 扩展沙箱
+
+当前工具链下 worker / iframe 扩展沙箱**不可用**，两处都显式抛错而不是静默加载半成品：
+
+- `src/extension-support/extension-manager.js`：`sandboxMode === 'worker'` 时抛出
+  `worker sandbox is not supported yet`
+- `src/extension-support/tw-iframe-extension-worker.js`：iframe 入口显式抛出
+  `iframe extension sandbox is not available yet`
+
+原因：沙箱入口原本依赖 webpack 的 `?worker` / childCompiler 生成可内联的独立
+bundle；本包以源码形式安装进 `node_modules` 后 Vite 依赖预打包器无法处理
+`?worker` 查询（`UNLOADABLE_DEPENDENCY`），而 `new Worker(new URL(...), {type: 'module'})`
+又要求沙箱入口及其全部依赖能被独立解析（其中包含只能在宿主构建里存在的
+webpack inline loader）。在补上独立的沙箱构建产物之前：
+
+- 需要扩展能力时使用 `unsandboxed` 模式（`vm.extensionManager.setSandboxMode('unsandboxed')`）
+- 或由宿主应用自行构建沙箱入口后再注入
+
+对应测试：`test/unit/dispatch.test.js` 的 remote 用例显式 `test.skip`，
+`test/unit/tw_sandboxed_extensions.test.js` 覆盖无 Worker 情况下的扩展 API。
+
+## 编译器
+
+`src/compiler/` 实现了 Scratch 3 脚本的 JIT 编译（`jsgen` 生成 JS，`jsexecute`
+执行），运行时可通过 `vm.runtime.compilerOptions` 开关。解释执行路径始终可用，
+编译失败时自动回退。
+
+## 目录
+
+- `src/engine/` — 运行时核心（Runtime、Sequencer、Thread、Target、Blocks…）
+- `src/blocks/` — Scratch 3 内置积木实现
+- `src/serialization/` — sb2 / sb3 读写
+- `src/io/` — 时钟、键盘、鼠标、云变量等 I/O
+- `src/extension-support/` — 扩展加载、消息本地化、沙箱与兼容层
+- `src/compiler/` — JIT 编译器
+- `test/unit`、`test/integration` — Vitest 测试
 
 ## License
 
-This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+If a copy of the MPL was not distributed with this file, You can obtain one at
+https://mozilla.org/MPL/2.0/.
 
-This program is based on [scratchfoundation/scratch-vm](https://github.com/scratchfoundation/scratch-vm), which is under this license:
+This program is based on [scratchfoundation/scratch-vm](https://github.com/scratchfoundation/scratch-vm),
+which is under the following license:
 
 ```
 Copyright (c) 2016, Massachusetts Institute of Technology
@@ -44,128 +104,3 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
-
-<!--
-
-## scratch-vm
-#### Scratch VM is a library for representing, running, and maintaining the state of computer programs written using [Scratch Blocks](https://github.com/scratchfoundation/scratch-blocks).
-
-[![CI/CD](https://github.com/scratchfoundation/scratch-vm/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/scratchfoundation/scratch-vm/actions/workflows/ci-cd.yml)
-
-## Installation
-This requires you to have Git and Node.js installed.
-
-To install as a dependency for your own application:
-```bash
-npm install scratch-vm
-```
-To set up a development environment to edit scratch-vm yourself:
-```bash
-git clone https://github.com/scratchfoundation/scratch-vm.git
-cd scratch-vm
-npm install
-```
-
-## Development Server
-This requires Node.js to be installed.
-
-For convenience, we've included a development server with the VM. This is sometimes useful when running in an environment that's loading remote resources (e.g., SVGs from the Scratch server). If you would like to use your modified VM with the full Scratch 3.0 GUI, [follow the instructions to link the VM to the GUI](https://github.com/scratchfoundation/scratch-gui/wiki/Getting-Started).
-
-## Running the Development Server
-Open a Command Prompt or Terminal in the repository and run:
-```bash
-npm start
-```
-
-## Playground
-To view the Playground, make sure the dev server's running and go to [http://localhost:8073/playground/](http://localhost:8073/playground/) - you will be directed to the playground, which demonstrates various tools and internal state.
-
-![VM Playground Screenshot](https://i.imgur.com/nOCNqEc.gif)
-
-
-## Standalone Build
-```bash
-npm run build
-```
-
-```html
-<script src="/path/to/dist/web/scratch-vm.js"></script>
-<script>
-    var vm = new window.VirtualMachine();
-    // do things
-</script>
-```
-
-## How to include in a Node.js App
-For an extended setup example, check out the /src/playground directory, which includes a fully running VM instance.
-```js
-var VirtualMachine = require('scratch-vm');
-var vm = new VirtualMachine();
-
-// Block events
-Scratch.workspace.addChangeListener(vm.blockListener);
-
-// Run threads
-vm.start();
-```
-
-## Abstract Syntax Tree
-
-#### Overview
-The Virtual Machine constructs and maintains the state of an [Abstract Syntax Tree](https://en.wikipedia.org/wiki/Abstract_syntax_tree) (AST) by listening to events emitted by the [scratch-blocks](https://github.com/scratchfoundation/scratch-blocks) workspace via the `blockListener`. Each target (code-running object, for example, a sprite) keeps an AST for its blocks. At any time, the current state of an AST can be viewed by inspecting the `vm.runtime.targets[...].blocks` object.
-
-#### Anatomy of a Block
-The VM's block representation contains all the important information for execution and storage. Here's an example representing the "when key pressed" script on a workspace:
-```json
-{
-  "_blocks": {
-    "Q]PK~yJ@BTV8Y~FfISeo": {
-      "id": "Q]PK~yJ@BTV8Y~FfISeo",
-      "opcode": "event_whenkeypressed",
-      "inputs": {
-      },
-      "fields": {
-        "KEY_OPTION": {
-          "name": "KEY_OPTION",
-          "value": "space"
-        }
-      },
-      "next": null,
-      "topLevel": true,
-      "parent": null,
-      "shadow": false,
-      "x": -69.333333333333,
-      "y": 174
-    }
-  },
-  "_scripts": [
-    "Q]PK~yJ@BTV8Y~FfISeo"
-  ]
-}
-```
-
-## Testing
-```bash
-npm test
-```
-
-```bash
-npm run coverage
-```
-
-## Publishing to GitHub Pages
-```bash
-npm run deploy
-```
-
-This will push the currently built playground to the gh-pages branch of the
-currently tracked remote.  If you would like to change where to push to, add
-a repo url argument:
-```bash
-npm run deploy -- -r <your repo url>
-```
-
-## Donate
-We provide [Scratch](https://scratch.mit.edu) free of charge, and want to keep it that way! Please consider making a [donation](https://secure.donationpay.org/scratchfoundation/) to support our continued engineering, design, community, and resource development efforts. Donations of any size are appreciated. Thank you!
-
--->

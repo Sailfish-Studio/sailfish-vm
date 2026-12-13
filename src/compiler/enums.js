@@ -1,4 +1,3 @@
-// @ts-check
 
 /**
  * @fileoverview Common enums shared amongst parts of the compiler.

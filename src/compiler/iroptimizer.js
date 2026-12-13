@@ -1,4 +1,3 @@
-// @ts-check
 
 import __imported_2 from './enums.js';
 const {StackOpcode, InputOpcode, InputType} = __imported_2;

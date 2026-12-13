@@ -1,4 +1,3 @@
-// @ts-check
 
 import log from '../util/log';
 import BlockType from '../extension-support/block-type';

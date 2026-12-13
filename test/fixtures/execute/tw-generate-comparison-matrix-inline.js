@@ -1,5 +1,5 @@
-const fs = require('fs');
-const Cast = require('../../../src/util/cast');
+import fs from 'node:fs';
+import Cast from '../../../src/util/cast.js';
 
 /*
 This is a command-line tool to generate the tw-comparison-matrix-inline test project.

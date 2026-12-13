@@ -1,4 +1,4 @@
-import html from 'htmlparser2';
+import * as html from 'htmlparser2';
 import decodeHtml from 'decode-html';
 
 /**
@@ -40,7 +40,7 @@ const mutationAdpater = function (mutation) {
     if (typeof mutation === 'object') {
         mutationParsed = mutation;
     } else {
-        mutationParsed = html.parseDOM(mutation)[0];
+        mutationParsed = html.parseDocument(mutation).children[0];
     }
     return mutatorTagToObject(mutationParsed);
 };

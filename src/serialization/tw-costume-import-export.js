@@ -7,10 +7,7 @@
 // open projects not made with Sailfish Studio and we want costumes exported from there to
 // have their center saved even if they haven't been edited.
 
-import {TextEncoder as TextEncoderPolyfill, TextDecoder as TextDecoderPolyfill} from 'text-encoding';
 
-const _TextEncoder = typeof TextEncoder === 'undefined' ? TextEncoderPolyfill : TextEncoder;
-const _TextDecoder = typeof TextDecoder === 'undefined' ? TextDecoderPolyfill : TextDecoder;
 
 // Using literal HTML comments tokens will cause this script to be very hard to inline in
 // a <script> element, so we'll instead do this terrible hack which the minifier probably
@@ -54,7 +51,7 @@ const exportCostume = costume => {
         return originalData;
     }
 
-    let decodedData = new _TextDecoder().decode(originalData);
+    let decodedData = new TextDecoder().decode(originalData);
 
     // It's okay that the regex isn't global because it can only match one item anyways.
     decodedData = decodedData.replace(regex, '');
@@ -64,7 +61,7 @@ const exportCostume = costume => {
     const extraData = `${HTML_COMMENT_START}rotationCenter:${centerX}:${centerY}${HTML_COMMENT_END}`;
     decodedData += extraData;
 
-    return new _TextEncoder().encode(decodedData);
+    return new TextEncoder().encode(decodedData);
 };
 
 export default {

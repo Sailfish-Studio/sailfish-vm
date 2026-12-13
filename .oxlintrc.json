@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "import"
+  ],
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true,
+    "worker": true
+  },
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    "node_modules/**",
+    "docs/**",
+    "test/fixtures/**",
+    "src/playground/**"
+  ],
+  "rules": {
+    "no-underscore-dangle": "off",
+    "no-shadow": "off",
+    "no-unused-vars": [
+      "warn",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "typescript/no-explicit-any": "error",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "unicorn/no-empty-file": "off",
+    "unicorn/no-thenable": "off",
+    "no-loss-of-precision": "off",
+    "unicorn/no-new-array": "off"
+  }
+}

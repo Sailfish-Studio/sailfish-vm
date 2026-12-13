@@ -1,4 +1,4 @@
-const Snapshot = require('./lib.js');
+import Snapshot from './lib.js';
 
 /**
  * @fileoverview

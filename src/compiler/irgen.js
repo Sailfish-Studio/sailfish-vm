@@ -1,4 +1,3 @@
-// @ts-check
 
 import Cast from '../util/cast';
 import StringUtil from '../util/string-util';

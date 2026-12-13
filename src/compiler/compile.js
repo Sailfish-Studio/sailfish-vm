@@ -1,4 +1,3 @@
-// @ts-check
 
 import __imported_2 from './irgen';
 const {IRGenerator} = __imported_2;

@@ -1,7 +1,7 @@
-const FakeBitmapAdapter = require('@sailfish/svg').BitmapAdapter;
+import { BitmapAdapter } from '@sailfish/svg';
 
 FakeBitmapAdapter.prototype.resize = function (canvas) {
     return canvas;
 };
 
-module.exports = FakeBitmapAdapter;
+export default FakeBitmapAdapter;

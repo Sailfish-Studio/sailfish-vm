@@ -1,4 +1,4 @@
-const assert = require('node:assert');
+import assert from 'node:assert';
 
 const testCompare = (lhs, op, rhs, message) => {
     const details = `${message}. Expected: ${lhs} ${op} ${rhs}`;
@@ -13,4 +13,4 @@ const testCompare = (lhs, op, rhs, message) => {
     }
 };
 
-module.exports = testCompare;
+export default testCompare;

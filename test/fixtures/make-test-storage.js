@@ -1,4 +1,4 @@
-const ScratchStorage = require('@sailfish/storage');
+import ScratchStorage from '@sailfish/storage';
 
 const ASSET_SERVER = 'https://cdn.assets.scratch.mit.edu/';
 const PROJECT_SERVER = 'https://cdn.projects.scratch.mit.edu/';
@@ -44,4 +44,4 @@ const makeTestStorage = function () {
     return storage;
 };
 
-module.exports = makeTestStorage;
+export default makeTestStorage;

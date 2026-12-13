@@ -5,6 +5,7 @@ import Cast from '../../util/cast';
 import formatMessage from 'format-message';
 import MathUtil from '../../util/math-util';
 import Timer from '../../util/timer';
+import log from '../../util/log';
 
 /**
  * The instrument and drum sounds, loaded as static assets.
@@ -92,7 +93,8 @@ class Scratch3MusicBlocks {
         const loadingPromises = [];
         this.DRUM_INFO.forEach((drumInfo, index) => {
             const filePath = `drums/${drumInfo.fileName}`;
-            const promise = this._storeSound(filePath, index, this._drumPlayers);
+            const promise = this._storeSound(filePath, index, this._drumPlayers)
+                .catch(error => log.warn(`music: could not load ${filePath}`, error));
             loadingPromises.push(promise);
         });
         this.INSTRUMENT_INFO.forEach((instrumentInfo, instrumentIndex) => {
@@ -100,7 +102,8 @@ class Scratch3MusicBlocks {
             this._instrumentPlayerNoteArrays[instrumentIndex] = [];
             instrumentInfo.samples.forEach((sample, noteIndex) => {
                 const filePath = `instruments/${instrumentInfo.dirName}/${sample}`;
-                const promise = this._storeSound(filePath, noteIndex, this._instrumentPlayerArrays[instrumentIndex]);
+                const promise = this._storeSound(filePath, noteIndex, this._instrumentPlayerArrays[instrumentIndex])
+                    .catch(error => log.warn(`music: could not load ${filePath}`, error));
                 loadingPromises.push(promise);
             });
         });

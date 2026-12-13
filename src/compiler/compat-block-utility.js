@@ -1,4 +1,3 @@
-// @ts-check
 
 import BlockUtility from '../engine/block-utility';
 

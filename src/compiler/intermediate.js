@@ -1,4 +1,3 @@
-// @ts-check
 
 import Cast from '../util/cast';
 import __imported_3 from './enums.js';

@@ -1,7 +1,7 @@
-const Module = require('module');
+import Module from 'node:module';
 
-const callsite = require('callsite');
-const path = require('path');
+import callsite from 'callsite';
+import path from 'node:path';
 
 const oldRequire = Module.prototype.require;
 Module.prototype.require = function (target) {

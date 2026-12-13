@@ -99,4 +99,4 @@ FakeRenderer.prototype.destroySkin = function (skinId) {}; // eslint-disable-lin
 
 FakeRenderer.prototype.destroyDrawable = function (d, layerGroup) {}; // eslint-disable-line no-unused-vars
 
-module.exports = FakeRenderer;
+export default FakeRenderer;
