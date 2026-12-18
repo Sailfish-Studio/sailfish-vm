@@ -4,6 +4,10 @@ import path from 'node:path';
 import VirtualMachine from '../../src/virtual-machine.js';
 
 global.performance = {
+    // Dynamic imports inside loadProject (lazy parser) use performance.now().
+    now () {
+        return 0;
+    },
     mark () {
         // No-op
     },

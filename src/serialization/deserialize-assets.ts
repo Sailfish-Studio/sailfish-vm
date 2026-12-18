@@ -1,4 +1,3 @@
-import JSZip from '@sailfish/jszip';
 import log from '../util/log.js';
 
 /** A file inside a zip archive. */
@@ -106,11 +105,6 @@ const deserializeSound = function (
         return Promise.resolve(null);
     }
 
-    if (!(JSZip as unknown as {support: {uint8array: boolean}}).support.uint8array) {
-        log.error('JSZip uint8array is not supported in this browser.');
-        return Promise.resolve(null);
-    }
-
     const dataFormat = sound.dataFormat.toLowerCase() === 'mp3' ?
         storage.DataFormat.MP3 : storage.DataFormat.WAV;
     return soundFile.async('uint8array').then(data => storage.createAsset(
@@ -196,11 +190,6 @@ const deserializeCostume = function (
     } else {
         log.error(`Unexpected file format for costume: ${costumeFormat}`);
     }
-    if (!(JSZip as unknown as {support: {uint8array: boolean}}).support.uint8array) {
-        log.error('JSZip uint8array is not supported in this browser.');
-        return Promise.resolve(null);
-    }
-
     // textLayerMD5 exists if there is a text layer, which is a png of text from Scratch 1.4
     // that was opened in Scratch 2.0. In this case, set costume.textLayerAsset.
     let textLayerFilePromise: Promise<unknown>;

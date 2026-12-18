@@ -81,6 +81,20 @@ webpack inline loader）。在补上独立的沙箱构建产物之前：
 - `src/compiler/` — JIT 编译器
 - `test/unit`、`test/integration` — Vitest 测试
 
+## On-demand APIs (breaking changes)
+
+To keep the editor's first screen small, JSZip and the project parser are now
+loaded on demand instead of at import time:
+
+- `vm.exports.JSZip` is a deprecated getter that only works after JSZip has been
+  loaded. Use `await vm.loadJSZip()` instead.
+- `vm.exportSprite()` and `vm.saveProjectSb3()` already returned promises; they
+  still do. `vm.saveProjectSb3Stream()` is now `async` (returns a promise of the
+  stream) because it has to load JSZip first.
+- `vm.loadProject()` / `vm.addSprite()` are unchanged for callers (both still
+  return promises), but the project state is captured before any await so
+  deleting a sprite right after `exportSprite()` keeps working.
+
 ## License
 
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.

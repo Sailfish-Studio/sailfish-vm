@@ -8,8 +8,11 @@ test('exports exist', () => {
     assert.strictEqual(typeof vm.exports.RenderedTarget, 'function');
 });
 
-test('JSZip', () => {
-    const JSZip = new VM().exports.JSZip;
+test('JSZip', async () => {
+    // JSZip is loaded on demand now (see the perf issue); the exports getter stays
+    // for backwards compatibility only after it has been loaded.
+    const vm = new VM();
+    const JSZip = await vm.loadJSZip();
     const zip = new JSZip();
     assert.strictEqual(typeof zip.file, 'function');
 });

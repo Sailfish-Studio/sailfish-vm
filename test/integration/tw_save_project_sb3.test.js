@@ -38,7 +38,7 @@ test('saveProjectSb3Stream', async t => {
     await vm.loadProject(fixture);
 
     let receivedDataEvent = false;
-    const stream = vm.saveProjectSb3Stream();
+    const stream = await vm.saveProjectSb3Stream();
     stream.on('data', data => {
         if (receivedDataEvent) {
             return;
@@ -50,7 +50,7 @@ test('saveProjectSb3Stream', async t => {
     const buffer = await stream.accumulate();
     assert.ok(buffer instanceof ArrayBuffer);
 
-    const stream2 = vm.saveProjectSb3Stream('uint8array');
+    const stream2 = await vm.saveProjectSb3Stream('uint8array');
     const uint8array = await stream2.accumulate();
     assert.ok(uint8array instanceof Uint8Array);
 

@@ -1,5 +1,4 @@
 import {Buffer as NodeBuffer} from 'buffer';
-import validate from '@sailfish/parser';
 import {SB1File, ValidationError} from 'scratch-sb1-converter';
 import JSGenerator from './compiler/jsgen.js';
 import {IRGenerator, ScriptTreeGenerator} from './compiler/irgen.js';
@@ -19,12 +18,40 @@ import oldCompilerCompatibilityModule from './compiler/old-compiler-compatibilit
 import sb3 from './serialization/sb3';
 
 import EventEmitter from 'events';
-import JSZip from '@sailfish/jszip';
 
 const {Buffer} = {Buffer: NodeBuffer};
 import centralDispatch from './dispatch/central-dispatch';
 import ExtensionManager from './extension-support/extension-manager';
 import log from './util/log';
+
+// @why JSZip (+ pako + readable-stream, ~294 KB) and the parser (+ ajv, ~179 KB)
+// are only needed when loading or saving an sb3 project, so they are loaded on
+// demand instead of being part of the editor's first screen. See sailfish-vm#4.
+let loadedJSZip = null;
+let jszipPromise = null;
+const loadJSZip = () => {
+    if (loadedJSZip) return Promise.resolve(loadedJSZip);
+    if (!jszipPromise) {
+        jszipPromise = import('@sailfish/jszip').then(module => {
+            loadedJSZip = module.default;
+            return loadedJSZip;
+        });
+    }
+    return jszipPromise;
+};
+
+let loadedValidate = null;
+let validatePromise = null;
+const loadValidate = () => {
+    if (loadedValidate) return Promise.resolve(loadedValidate);
+    if (!validatePromise) {
+        validatePromise = import('@sailfish/parser').then(module => {
+            loadedValidate = module.default;
+            return loadedValidate;
+        });
+    }
+    return validatePromise;
+};
 import MathUtil from './util/math-util';
 import Runtime from './engine/runtime';
 import RenderedTarget from './sprites/rendered-target';
@@ -238,7 +265,12 @@ class VirtualMachine extends EventEmitter {
         this.exports = {
             Sprite,
             RenderedTarget,
-            JSZip,
+            // @deprecated use `await vm.loadJSZip()`; JSZip is no longer imported eagerly
+            get JSZip () {
+                if (loadedJSZip) return loadedJSZip;
+                console.warn('vm.exports.JSZip is loaded on demand now; use `await vm.loadJSZip()` instead.');
+                return undefined;
+            },
             Variable,
             Sampler,
 
@@ -276,6 +308,15 @@ class VirtualMachine extends EventEmitter {
                 };
             }
         };
+    }
+
+    /**
+     * Load and return the JSZip class. JSZip is loaded on demand, so extensions
+     * that need it must await this instead of reading `vm.exports.JSZip`.
+     * @returns {Promise<typeof import('@sailfish/jszip').default>} JSZip class
+     */
+    loadJSZip () {
+        return loadJSZip();
     }
 
     /**
@@ -474,7 +515,8 @@ class VirtualMachine extends EventEmitter {
      * @param {string | object} input A json string, object, or ArrayBuffer representing the project to load.
      * @return {!Promise} Promise that resolves after targets are installed.
      */
-    loadProject (input) {
+    async loadProject (input) {
+        const validate = await loadValidate();
         if (typeof input === 'object' && !(input instanceof ArrayBuffer) &&
           !ArrayBuffer.isView(input)) {
             // If the input is an object and not any ArrayBuffer
@@ -557,8 +599,12 @@ class VirtualMachine extends EventEmitter {
     /**
      * @returns {JSZip} JSZip zip object representing the sb3.
      */
-    _saveProjectZip () {
+    async _saveProjectZip () {
+        // Capture the project state synchronously, before awaiting the JSZip chunk,
+        // so the zip always reflects the project at call time.
         const projectJson = this.toJSON();
+        const fileDescs = this.serializeAssets();
+        const JSZip = await loadJSZip();
 
         // TODO want to eventually move zip creation out of here, and perhaps
         // into scratch-storage
@@ -566,7 +612,7 @@ class VirtualMachine extends EventEmitter {
 
         // Put everything in a zip file
         zip.file('project.json', projectJson);
-        this._addFileDescsToZip(this.serializeAssets(), zip);
+        this._addFileDescsToZip(fileDescs, zip);
 
         // Use a fixed modification date for the files in the zip instead of letting JSZip use the
         // current time to avoid a very small metadata leak and make zipping deterministic. The magic
@@ -601,11 +647,11 @@ class VirtualMachine extends EventEmitter {
      * @returns {Promise<unknown>} Compressed sb3 file in a type determined by the type argument.
      */
     saveProjectSb3 (type) {
-        return this._saveProjectZip().generateAsync({
+        return this._saveProjectZip().then(zip => zip.generateAsync({
             // Don't configure compression here. _saveProjectZip() will set it for each file.
             type: type || 'blob',
             mimeType: 'application/x.scratch.sb3'
-        });
+        }));
     }
 
     /**
@@ -613,8 +659,9 @@ class VirtualMachine extends EventEmitter {
      * @returns {StreamHelper} JSZip StreamHelper object generating the compressed sb3.
      * See: https://stuk.github.io/jszip/documentation/api_streamhelper.html
      */
-    saveProjectSb3Stream (type) {
-        return this._saveProjectZip().generateInternalStream({
+    async saveProjectSb3Stream (type) {
+        const zip = await this._saveProjectZip();
+        return zip.generateInternalStream({
             type: type || 'arraybuffer',
             mimeType: 'application/x.scratch.sb3',
             compression: 'DEFLATE'
@@ -694,12 +741,16 @@ class VirtualMachine extends EventEmitter {
      * @return {object} A generated zip of the sprite and its assets in the format
      * specified by optZipType or blob by default.
      */
-    exportSprite (targetId, optZipType) {
+    async exportSprite (targetId, optZipType) {
+        // Capture the sprite synchronously, before awaiting the JSZip chunk:
+        // deleteSprite() calls this and then immediately removes the target.
         const spriteJson = this.toJSON(targetId);
+        const fileDescs = this.serializeAssets(targetId);
+        const JSZip = await loadJSZip();
 
         const zip = new JSZip();
         zip.file('sprite.json', spriteJson);
-        this._addFileDescsToZip(this.serializeAssets(targetId), zip);
+        this._addFileDescsToZip(fileDescs, zip);
 
         return zip.generateAsync({
             type: typeof optZipType === 'string' ? optZipType : 'blob',
@@ -884,7 +935,8 @@ class VirtualMachine extends EventEmitter {
      * @param {string | object} input A json string, object, or ArrayBuffer representing the project to load.
      * @return {!Promise} Promise that resolves after targets are installed.
      */
-    addSprite (input) {
+    async addSprite (input) {
+        const validate = await loadValidate();
         const errorPrefix = 'Sprite Upload Error:';
         if (typeof input === 'object' && !(input instanceof ArrayBuffer) &&
           !ArrayBuffer.isView(input)) {
